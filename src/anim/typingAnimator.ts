@@ -16,12 +16,18 @@ const WORD_BOUNDARY = new Set([' ', '\t', '\n', '\r']);
 interface Balloon {
   editorId: string; anchor: AnchorPos; char: string;
   metrics: EditorMetrics; color: string;
-  handle: DecorationHandle; timer?: unknown;
+  handle: DecorationHandle;
+}
+
+interface DroppingBalloon {
+  handle: DecorationHandle;
+  timer: unknown;
 }
 
 export class TypingAnimator {
   private settings: FancySettings | undefined;
   private balloons: Balloon[] = [];
+  private dropping = new Set<DroppingBalloon>();
   private setT: (cb: () => void, ms: number) => unknown;
   private clearT: (h: unknown) => void;
 
@@ -61,16 +67,18 @@ export class TypingAnimator {
   }
 
   private startDrop(b: Balloon): void {
-    // Swap the float decoration for the drop-phase one, then dispose after its run.
-    b.handle.swap();
-    b.timer = this.setT(() => b.handle.dispose(), DROP_LIFETIME_MS);
+    // Drop phase = fresh decoration with the drop-variant SVG; the float one is done.
+    b.handle.dispose();
+    const dropHandle = this.deps.showPersistent(b.editorId, b.anchor, 'drop', b.char, b.metrics, b.color);
+    const entry: DroppingBalloon = { handle: dropHandle, timer: undefined };
+    entry.timer = this.setT(() => { this.dropping.delete(entry); dropHandle.dispose(); }, DROP_LIFETIME_MS);
+    this.dropping.add(entry);
   }
 
   dispose(): void {
-    for (const b of this.balloons) {
-      b.handle.dispose();
-      if (b.timer !== undefined) this.clearT(b.timer);
-    }
+    for (const b of this.balloons) b.handle.dispose();
     this.balloons = [];
+    for (const d of this.dropping) { this.clearT(d.timer); d.handle.dispose(); }
+    this.dropping.clear();
   }
 }

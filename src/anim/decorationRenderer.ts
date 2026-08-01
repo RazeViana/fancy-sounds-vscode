@@ -4,7 +4,7 @@ import { EditorMetrics } from './metrics';
 export interface AnchorPos { line: number; character: number }
 
 export interface DecorationHandle {
-  swap(svg?: BuiltSvg): void;
+  swap(svg: BuiltSvg): void;
   dispose(): void;
   readonly disposed: boolean;
 }
@@ -67,10 +67,10 @@ export class DecorationRenderer {
     const self = this;
     const handle: DecorationHandle = {
       get disposed() { return disposed; },
-      swap(next?: BuiltSvg) {
+      swap(next: BuiltSvg) {
         if (disposed) return;
         dec.dispose();
-        if (next) dec = self.create(editorId, anchor, next, metrics);
+        dec = self.create(editorId, anchor, next, metrics);
       },
       dispose() {
         if (disposed) return;

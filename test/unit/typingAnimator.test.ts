@@ -12,6 +12,7 @@ const settings = (over: Record<string, unknown> = {}): FancySettings =>
 function makeAnimator(over: Record<string, unknown> = {}) {
   const shown: Array<{ phase: string; char: string; anchor: { line: number; character: number }; swaps: string[]; disposed: boolean }> = [];
   const timers: Array<{ cb: () => void; ms: number }> = [];
+  const cleared: unknown[] = [];
   const a = new TypingAnimator({
     showPersistent: (_e, anchor, phase, char) => {
       const rec = { phase, char, anchor, swaps: [] as string[], disposed: false };
@@ -24,10 +25,10 @@ function makeAnimator(over: Record<string, unknown> = {}) {
       return h;
     },
     setTimeoutFn: (cb, ms) => { timers.push({ cb, ms }); return timers.length - 1; },
-    clearTimeoutFn: () => {},
+    clearTimeoutFn: (h) => { cleared.push(h); },
   });
   a.updateSettings(settings(over));
-  return { a, shown, timers };
+  return { a, shown, timers, cleared };
 }
 
 describe('TypingAnimator', () => {
@@ -47,28 +48,31 @@ describe('TypingAnimator', () => {
     off.a.onTyped('e1', 'x', 0, 0, metrics, '#fff');
     assert.strictEqual(off.shown.length, 0);
   });
-  it('completeWord swaps all live balloons to drop and schedules disposal at 650ms', () => {
+  it('completeWord replaces floats with drop-phase balloons and disposes at 650ms', () => {
     const { a, shown, timers } = makeAnimator();
     a.onTyped('e1', 'a', 0, 0, metrics, '#fff');
     a.onTyped('e1', 'b', 0, 1, metrics, '#fff');
     a.completeWord();
-    assert.deepStrictEqual(shown.map((s) => s.swaps.length), [1, 1]);
+    assert.strictEqual(shown.length, 4);
+    assert.deepStrictEqual(shown.map((s) => s.phase), ['float', 'float', 'drop', 'drop']);
+    assert.ok(shown[0].disposed && shown[1].disposed, 'float handles disposed at drop start');
     assert.deepStrictEqual(timers.map((t) => t.ms), [650, 650]);
-    timers.forEach((t) => t.cb());
     assert.strictEqual(a.liveCount, 0);
-    assert.ok(shown.every((s) => s.disposed));
+    timers.forEach((t) => t.cb());
+    assert.ok(shown[2].disposed && shown[3].disposed);
   });
   it('completeWord with no balloons is a no-op; balloons spawned after complete are fresh', () => {
     const { a, shown } = makeAnimator();
     a.completeWord();
     a.onTyped('e1', 'z', 0, 0, metrics, '#fff');
-    assert.strictEqual(shown[0].swaps.length, 0);
+    assert.strictEqual(shown[0].phase, 'float');
   });
   it('evicts oldest above MAX_BALLOONS', () => {
     const { a, shown } = makeAnimator();
     for (let i = 0; i < MAX_BALLOONS + 3; i++) a.onTyped('e1', 'x', 0, i, metrics, '#fff');
     assert.strictEqual(a.liveCount, MAX_BALLOONS);
     assert.strictEqual(shown.filter((s) => s.disposed).length, 3);
+    assert.deepStrictEqual(shown.filter((s) => s.disposed).map((s) => s.anchor.character), [0, 1, 2]);
   });
   it('dispose clears everything', () => {
     const { a, shown } = makeAnimator();
@@ -76,5 +80,13 @@ describe('TypingAnimator', () => {
     a.dispose();
     assert.strictEqual(a.liveCount, 0);
     assert.ok(shown[0].disposed);
+  });
+  it('dispose cancels in-flight drop timers and disposes drop handles', () => {
+    const { a, shown, cleared } = makeAnimator();
+    a.onTyped('e1', 'x', 0, 0, metrics, '#fff');
+    a.completeWord();
+    a.dispose();
+    assert.strictEqual(cleared.length, 1);
+    assert.ok(shown[1].disposed);
   });
 });
