@@ -13,7 +13,6 @@ function setup(pickResults: Array<QuickPickItemLite | undefined>, browse?: strin
     engine: {
       play: (a) => played.push(a),
       playRaw: (id) => raw.push(id),
-      masterGainLinear: () => 0.5,
     },
     bank: { loadPreviewAsset: async (f) => ({ id: `p:${f.split(/[\\/]/).pop()}`, base64: 'AA==' } as SoundAsset) },
     upsertAssets: (assets) => upserted.push(...assets.map((a) => a.id)),

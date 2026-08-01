@@ -87,4 +87,10 @@ describe('SoundBank', () => {
     assert.deepStrictEqual(r.mapping.typing, ['c:typing#0', 'c:typing#1']);
     assert.strictEqual(warns.length, 1);
   });
+  it('buildDefaultAssetsFor returns the default ids and assets for an action', async () => {
+    const bank = makeBank();
+    const r = await bank.buildDefaultAssetsFor('typing');
+    assert.deepStrictEqual(r.ids, ['d:typing#0', 'd:typing#1', 'd:typing#2', 'd:typing#3']);
+    assert.strictEqual(r.assets.length, 4);
+  });
 });

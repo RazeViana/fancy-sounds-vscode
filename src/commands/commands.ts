@@ -7,7 +7,6 @@ export interface CommandsDeps {
   engine: {
     play(action: ActionId, opts?: { playbackRate?: number }): void;
     playRaw(id: string, gain: number, rate: number): void;
-    masterGainLinear(): number;
   };
   bank: { loadPreviewAsset(fileNameOrPath: string): Promise<SoundAsset | undefined> };
   upsertAssets(assets: SoundAsset[]): void;
@@ -32,7 +31,7 @@ export function registerCommandHandlers(deps: CommandsDeps): {
     void deps.bank.loadPreviewAsset(file).then((asset) => {
       if (!asset) return;
       deps.upsertAssets([asset]);
-      deps.engine.playRaw(asset.id, deps.engine.masterGainLinear(), 1);
+      deps.engine.playRaw(asset.id, 1, 1);
     });
   };
 

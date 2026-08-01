@@ -102,6 +102,21 @@ export class SoundBank {
     return { assets, mapping };
   }
 
+  async buildDefaultAssetsFor(action: ActionId): Promise<{ assets: SoundAsset[]; ids: string[] }> {
+    const assets: SoundAsset[] = [];
+    const ids: string[] = [];
+    const files = SOUND_TABLE[action].files;
+    for (let i = 0; i < files.length; i++) {
+      const b64 = await this.readBase64(joinPath(this.deps.soundsDir, files[i]), false);
+      if (b64 !== undefined) {
+        const id = `d:${action}#${i}`;
+        assets.push({ id, base64: b64 });
+        ids.push(id);
+      }
+    }
+    return { assets, ids };
+  }
+
   async loadPreviewAsset(fileNameOrPath: string): Promise<SoundAsset | undefined> {
     const abs = /[\\/]/.test(fileNameOrPath)
       ? fileNameOrPath

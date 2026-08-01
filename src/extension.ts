@@ -49,10 +49,12 @@ export function activate(context: vscode.ExtensionContext): void {
     log,
   });
   const warnedDecodes = new Set<string>();
+  let currentMapping: Partial<Record<ActionId, string[]>> = {};
 
   async function pushAllAssets(): Promise<void> {
     const { assets, mapping } = await bank.buildAssets(settings);
-    engine.setMapping(mapping);
+    currentMapping = mapping;
+    engine.setMapping(currentMapping);
     provider.post({
       type: 'init', sounds: assets,
       masterGain: engine.masterGainLinear(),
@@ -77,7 +79,23 @@ export function activate(context: vscode.ExtensionContext): void {
           if (!msg.ok && !warnedDecodes.has(msg.id)) {
             warnedDecodes.add(msg.id);
             log.warn(`decode failed for ${msg.id}: ${msg.error ?? 'unknown'}`);
-            if (msg.id.startsWith('c:') || msg.id.startsWith('p:')) {
+            if (msg.id.startsWith('c:')) {
+              const action = msg.id.slice(2, msg.id.indexOf('#')) as ActionId;
+              void vscode.window.showWarningMessage(
+                `Fancy Editor Sounds: could not decode the custom sound for '${action}'. Using the default.`);
+              void (async () => {
+                try {
+                  const { assets, ids } = await bank.buildDefaultAssetsFor(action);
+                  if (ids.length) {
+                    provider.post({ type: 'upsertSounds', sounds: assets });
+                    currentMapping[action] = ids;
+                    engine.setMapping(currentMapping);
+                  }
+                } catch (e) {
+                  log.error(`failed to build default assets for ${action}: ${String(e)}`);
+                }
+              })();
+            } else if (msg.id.startsWith('p:')) {
               void vscode.window.showWarningMessage(
                 `Fancy Editor Sounds: could not decode custom sound (${msg.id}). Using the default.`);
             }
@@ -182,19 +200,29 @@ export function activate(context: vscode.ExtensionContext): void {
       const uri = e.document.uri.toString();
       const prev = snapshots.get(uri);
       const active = vscode.window.activeTextEditor;
+      const tabSize = typeof active?.options.tabSize === 'number' ? active.options.tabSize : 4;
       h({
         uri,
         event: {
           reason: e.reason as 1 | 2 | undefined,
-          changes: e.contentChanges.map((c) => ({
-            rangeOffset: c.rangeOffset, rangeLength: c.rangeLength, text: c.text,
-            startLine: c.range.start.line, startCharacter: c.range.start.character,
-          })),
+          changes: e.contentChanges.map((c) => {
+            // Tabs before the anchor render tabSize-wide but count as one character;
+            // convert to visual columns so decoration pixel math lands on the glyph.
+            // The prefix before the change start is identical pre/post edit, so
+            // reading the post-edit line here is safe.
+            const prefix = e.document.lineAt(c.range.start.line).text.slice(0, c.range.start.character);
+            const tabs = (prefix.match(/\t/g) ?? []).length;
+            return {
+              rangeOffset: c.rangeOffset, rangeLength: c.rangeLength, text: c.text,
+              startLine: c.range.start.line,
+              startCharacter: c.range.start.character + tabs * (tabSize - 1),
+            };
+          }),
         },
         prevTextProvider: () => prev ?? '',
         isActiveEditor: active !== undefined && active.document === e.document && prev !== undefined,
         editorId: uri,
-        tabSize: typeof active?.options.tabSize === 'number' ? active.options.tabSize : 4,
+        tabSize,
       });
       snapshot(e.document);
     })),
