@@ -53,6 +53,8 @@ export function simulateZap(targetX: number, targetY: number, p: ZapParams, rng:
         const scale = d / ARRIVAL_RADIUS;
         vx = lvx * scale; vy = lvy * scale;
       } else {
+        // Spawn equals target: ported scale = d/ARRIVAL_RADIUS would freeze velocity
+        // at d=0. Hold steered velocity for one frame so launch arc is preserved.
         vx = lvx; vy = lvy;
       }
       const l = LERP_SPEED * DT * 0.5;
