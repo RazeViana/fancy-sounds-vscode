@@ -96,10 +96,7 @@ export function buildStandardDropSvg(text: string, style: SvgStyle): BuiltSvg {
     `@keyframes drop{0%{transform:translate(${round2(travel.x0)}px,${round2(travel.y0)}px);opacity:0.588}` +
     `100%{transform:translate(${round2(travel.x1)}px,${round2(travel.y1)}px);opacity:0}}` +
     `.d{animation:drop 0.5s cubic-bezier(0.2,0.6,0.4,1) forwards}`;
-  const el =
-    `<text class="d" x="${round2(originX)}" y="${round2(originY + style.lineHeight / 2)}" ` +
-    `dominant-baseline="central" font-family="${escapeXml(style.fontFamily)}" font-size="${style.fontSize}" ` +
-    `fill="${escapeXml(style.color)}" style="transform-box: fill-box; transform-origin: center">${escapeXml(text)}</text>`;
+  const el = textEl('d', originX, originY + style.lineHeight / 2, style, text);
   return {
     dataUri: toDataUri(wrap(`<style>${css}</style>${el}`, width, height)),
     width, height,
@@ -133,11 +130,11 @@ export function buildBalloonSvg(char: string, style: SvgStyle, phase: 'float' | 
     css =
       `@keyframes fall{0%{transform:translateY(${round2(-rise)}px)}100%{transform:translateY(${round2(fall)}px)}}` +
       `@keyframes squish{0%{transform:scale(1,1);opacity:1}45%{transform:scale(1.3,0.5);opacity:1}100%{transform:scale(0.1,2);opacity:0}}` +
-      `.fall{animation:fall 0.4s cubic-bezier(0.65,0,0.35,1) forwards}` +
+      `.drop{animation:fall 0.4s cubic-bezier(0.65,0,0.35,1) forwards}` +
       `.squish{animation:squish 0.45s cubic-bezier(0.65,0,0.35,1) forwards}`;
     durationMs = 450;
   }
-  const outerCls = phase === 'float' ? 'rise' : 'fall';
+  const outerCls = phase === 'float' ? 'rise' : 'drop';
   const innerCls = phase === 'float' ? 'bob' : 'squish';
   const inner =
     `<style>${css}</style>` +

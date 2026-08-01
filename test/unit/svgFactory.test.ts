@@ -56,4 +56,10 @@ describe('svgFactory', () => {
     const xml = decode(big.dataUri);
     assert.ok(xml.includes('translate(-16px'));  // -8 * 2
   });
+  it('all builders center text (text-anchor middle)', () => {
+    const burst = decode(buildBurstSvg([{ char: 'a', x: 0, y: 0, path: path([[0, 0, 0], [1, 10, 10]]) }], style).dataUri);
+    const drop = decode(buildStandardDropSvg('abc', style).dataUri);
+    const balloon = decode(buildBalloonSvg('q', style, 'drop').dataUri);
+    for (const xml of [burst, drop, balloon]) assert.ok(xml.includes('text-anchor="middle"'), xml.slice(0, 200));
+  });
 });
