@@ -47,10 +47,16 @@ describe('classifySelectionChange (spec §4.2)', () => {
     assert.strictEqual(r.action, 'selecting');
   });
   it('selection -> empty => deselecting, resets length', () => {
-    const prev: SelPrevState = { length: 8, lastSelectionTimeMs: 0, activeLine: 0, activeCharacter: 0 };
+    const prev: SelPrevState = { length: 8, lastSelectionTimeMs: 777, activeLine: 0, activeCharacter: 0 };
     const r = classifySelectionChange(prev, snap({}), 1, 1000, 100, rng0);
     assert.strictEqual(r.action, 'deselecting');
     assert.strictEqual(r.next.length, 0);
+    assert.strictEqual(r.next.lastSelectionTimeMs, 777);
+  });
+  it('kind undefined is treated keyboard-like (jump >1 => selectingAll)', () => {
+    const prev: SelPrevState = { length: 0, lastSelectionTimeMs: 0, activeLine: 0, activeCharacter: 0 };
+    const r = classifySelectionChange(prev, snap({ length: 10, isEmpty: false, text: 'x'.repeat(10) }), undefined, 1000, 5000, rng0);
+    assert.strictEqual(r.action, 'selectingAll');
   });
   it('bare caret move => caretMoving with pitch in [0.9, 1.0]', () => {
     const prev: SelPrevState = { length: 0, lastSelectionTimeMs: 0, activeLine: 0, activeCharacter: 0 };
