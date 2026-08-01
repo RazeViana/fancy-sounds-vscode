@@ -9,3 +9,5 @@ esbuild.mjs
 tsconfig.json
 docs/**
 **/*.map
+.superpowers/**
+.claude/**
