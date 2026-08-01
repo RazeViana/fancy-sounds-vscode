@@ -43,5 +43,10 @@ describe('settings', () => {
     const offUi = readSettingsFrom(getterWith({ 'interface.sounds.taskResult': false }));
     assert.strictEqual(isActionEnabled(offUi, 'uiTaskSuccess'), false);
     assert.strictEqual(isActionEnabled(offUi, 'uiTaskFail'), false);
+
+    const offBreakpoint = readSettingsFrom(getterWith({ 'interface.sounds.breakpointToggle': false }));
+    assert.strictEqual(isActionEnabled(offBreakpoint, 'uiBreakpointOn'), false);
+    assert.strictEqual(isActionEnabled(offBreakpoint, 'uiBreakpointOff'), false);
+    assert.strictEqual(isActionEnabled(offBreakpoint, 'uiToggleOn'), true);
   });
 });

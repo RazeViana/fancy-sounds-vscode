@@ -2,7 +2,7 @@ export type ActionId =
   | 'typing' | 'deleting' | 'selecting' | 'selectingWord' | 'selectingAll'
   | 'deselecting' | 'caretMoving' | 'undo' | 'redo' | 'copy' | 'paste' | 'save'
   | 'zapReached'
-  | 'uiTabSwitch' | 'uiToggleOn' | 'uiToggleOff' | 'uiDebugStart' | 'uiDebugStop'
+  | 'uiTabSwitch' | 'uiToggleOn' | 'uiToggleOff' | 'uiBreakpointOn' | 'uiBreakpointOff' | 'uiDebugStart' | 'uiDebugStop'
   | 'uiTaskSuccess' | 'uiTaskFail' | 'uiScrollTick';
 
 export interface SoundDef {
@@ -31,6 +31,8 @@ export const SOUND_TABLE: Record<ActionId, SoundDef> = {
   uiTabSwitch:       { files: ['notch-tick.wav'], volumeMultiplier: 0.3, category: 'interface', toggleKey: 'tabSwitch' },
   uiToggleOn:        { files: ['check-on.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'terminalToggle' },
   uiToggleOff:       { files: ['check-off.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'terminalToggle' },
+  uiBreakpointOn:    { files: ['check-on.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'breakpointToggle' },
+  uiBreakpointOff:   { files: ['check-off.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'breakpointToggle' },
   uiDebugStart:      { files: ['osd-on.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'debugSession' },
   uiDebugStop:       { files: ['osd-off.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'debugSession' },
   uiTaskSuccess:     { files: ['submit-select.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'taskResult' },
