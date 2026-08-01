@@ -1,0 +1,101 @@
+// @ts-check
+(function () {
+  // @ts-ignore
+  const vscode = acquireVsCodeApi();
+  /** @type {AudioContext | null} */
+  let ctx = null;
+  /** @type {GainNode | null} */
+  let masterGain = null;
+  const buffers = new Map();      // id -> AudioBuffer
+  const playingUntil = new Map(); // id -> ms timestamp
+  let muted = false;
+  let pendingMasterGain = 1;
+
+  const post = (msg) => vscode.postMessage(msg);
+
+  function ensureCtx() {
+    if (!ctx) {
+      // @ts-ignore
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = pendingMasterGain;
+      masterGain.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); }
+  }
+
+  function base64ToArrayBuffer(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  async function decodeAsset(asset) {
+    ensureCtx();
+    try {
+      const buf = await ctx.decodeAudioData(base64ToArrayBuffer(asset.base64));
+      buffers.set(asset.id, buf);
+      post({ type: 'decodeResult', id: asset.id, ok: true });
+    } catch (e) {
+      post({ type: 'decodeResult', id: asset.id, ok: false, error: String(e) });
+    }
+    updateStatus();
+  }
+
+  function play(msg) {
+    if (muted) return;
+    ensureCtx();
+    const buf = buffers.get(msg.id);
+    if (!buf || !ctx || !masterGain) return;
+    const now = performance.now();
+    if (!msg.retrigger && (playingUntil.get(msg.id) || 0) > now) return;
+    playingUntil.set(msg.id, now + (buf.duration / msg.playbackRate) * 1000);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = msg.playbackRate;
+    const g = ctx.createGain();
+    g.gain.value = msg.gain;
+    src.connect(g);
+    g.connect(masterGain);
+    src.start();
+  }
+
+  const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+  function updateStatus() {
+    $('status').textContent = muted ? 'muted' : `${buffers.size} sounds ready`;
+    $('mute').textContent = muted ? '🔇' : '🔊';
+  }
+
+  window.addEventListener('message', (e) => {
+    const msg = e.data;
+    switch (msg.type) {
+      case 'init':
+        buffers.clear();
+        pendingMasterGain = msg.masterGain;
+        if (masterGain) masterGain.gain.value = msg.masterGain;
+        muted = msg.muted;
+        /** @type {HTMLInputElement} */ ($('volume')).value = String(msg.volumePercent);
+        for (const a of msg.sounds) decodeAsset(a);
+        break;
+      case 'upsertSounds':
+        for (const a of msg.sounds) decodeAsset(a);
+        break;
+      case 'play': play(msg); break;
+      case 'setMasterGain':
+        pendingMasterGain = msg.gain;
+        if (masterGain) masterGain.gain.value = msg.gain;
+        /** @type {HTMLInputElement} */ ($('volume')).value = String(msg.volumePercent);
+        break;
+      case 'setMuted': muted = msg.muted; updateStatus(); break;
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    $('mute').addEventListener('click', () => post({ type: 'toggleMuteRequest' }));
+    $('volume').addEventListener('input', (e) =>
+      post({ type: 'setVolumeRequest', percent: Number(/** @type {HTMLInputElement} */ (e.target).value) }));
+    updateStatus();
+    post({ type: 'ready' });
+  });
+})();
