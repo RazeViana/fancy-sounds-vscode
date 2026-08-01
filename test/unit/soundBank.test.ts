@@ -64,4 +64,27 @@ describe('SoundBank', () => {
     const b = await bank.loadPreviewAsset(fixture);
     assert.strictEqual(b?.id, 'p:tiny.wav');
   });
+  it('custom file over 5 MB warns and falls back to default', async () => {
+    const warns: string[] = [];
+    const bank = new SoundBank({
+      soundsDir,
+      readFile: async (p: string) => p.endsWith('big.wav')
+        ? new Uint8Array(5 * 1024 * 1024 + 1)
+        : new Uint8Array(fs.readFileSync(p)),
+      warn: (m: string) => warns.push(m),
+      log: nullLogger,
+    });
+    const r = await bank.buildAssets(settingsWith({ deleting: 'C:\\snd\\big.wav' }));
+    assert.deepStrictEqual(r.mapping.deleting, ['d:deleting#0']);
+    assert.strictEqual(warns.length, 1);
+    assert.ok(warns[0].includes('big.wav'));
+  });
+  it('array override keeps successes when one entry fails', async () => {
+    const warns: string[] = [];
+    const bank = makeBank(warns);
+    const bad = path.join(root, 'nope', 'gone.wav');
+    const r = await bank.buildAssets(settingsWith({ typing: [fixture, bad, 'builtin:check-on.wav'] }));
+    assert.deepStrictEqual(r.mapping.typing, ['c:typing#0', 'c:typing#1']);
+    assert.strictEqual(warns.length, 1);
+  });
 });
