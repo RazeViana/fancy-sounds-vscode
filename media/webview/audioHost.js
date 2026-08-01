@@ -10,18 +10,27 @@
   const playingUntil = new Map(); // id -> ms timestamp
   let muted = false;
   let pendingMasterGain = 1;
+  let ctxFailed = false;
 
   const post = (msg) => vscode.postMessage(msg);
 
   function ensureCtx() {
+    if (ctxFailed) return false;
     if (!ctx) {
-      // @ts-ignore
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      masterGain = ctx.createGain();
-      masterGain.gain.value = pendingMasterGain;
-      masterGain.connect(ctx.destination);
+      try {
+        // @ts-ignore
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = ctx.createGain();
+        masterGain.gain.value = pendingMasterGain;
+        masterGain.connect(ctx.destination);
+      } catch (e) {
+        ctxFailed = true;
+        post({ type: 'log', level: 'error', message: 'AudioContext construction failed: ' + String(e) });
+        return false;
+      }
     }
     if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); }
+    return true;
   }
 
   function base64ToArrayBuffer(b64) {
@@ -32,7 +41,10 @@
   }
 
   async function decodeAsset(asset) {
-    ensureCtx();
+    if (!ensureCtx()) {
+      post({ type: 'decodeResult', id: asset.id, ok: false, error: 'no AudioContext' });
+      return;
+    }
     try {
       const buf = await ctx.decodeAudioData(base64ToArrayBuffer(asset.base64));
       buffers.set(asset.id, buf);
@@ -45,7 +57,7 @@
 
   function play(msg) {
     if (muted) return;
-    ensureCtx();
+    if (!ensureCtx()) return;
     const buf = buffers.get(msg.id);
     if (!buf || !ctx || !masterGain) return;
     const now = performance.now();
@@ -58,6 +70,7 @@
     g.gain.value = msg.gain;
     src.connect(g);
     g.connect(masterGain);
+    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (e) { /* already disconnected */ } };
     src.start();
   }
 
@@ -72,6 +85,7 @@
     switch (msg.type) {
       case 'init':
         buffers.clear();
+        playingUntil.clear();
         pendingMasterGain = msg.masterGain;
         if (masterGain) masterGain.gain.value = msg.masterGain;
         muted = msg.muted;
