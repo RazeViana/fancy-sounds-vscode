@@ -1,7 +1,350 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import { ActionId } from './actions';
+import { readSettingsFrom, FancySettings } from './settings';
+import { AudioEngine } from './audio/audioEngine';
+import { SoundBank } from './audio/soundBank';
+import { SoundHostViewProvider } from './audio/soundHostView';
+import { WebviewToHostMessage } from './audio/messages';
+import { EditorEventController } from './events/editorEventController';
+import { InterfaceEventListener } from './events/interfaceEvents';
+import { computeMetrics, EditorMetrics } from './anim/metrics';
+import { DecorationRenderer, AnchorPos } from './anim/decorationRenderer';
+import { DeleteAnimator } from './anim/deleteAnimator';
+import { TypingAnimator } from './anim/typingAnimator';
+import { buildBalloonSvg, BuiltSvg, SvgStyle } from './anim/svgFactory';
+import { registerCommandHandlers } from './commands/commands';
+import { StatusController } from './statusBar';
+import { Logger } from './log';
 
-export function activate(_context: vscode.ExtensionContext): void {
-  console.log('[fancy-editor-sounds] activated');
+const MAX_TRACKED_DOC_BYTES = 5_000_000;
+
+function getConfig(): vscode.WorkspaceConfiguration {
+  return vscode.workspace.getConfiguration('fancyEditorSounds');
+}
+
+function readSettings(): FancySettings {
+  const cfg = getConfig();
+  return readSettingsFrom(<T,>(key: string, def: T): T => cfg.get<T>(key, def));
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  const output = vscode.window.createOutputChannel('Fancy Editor Sounds', { log: true });
+  const log: Logger = {
+    info: (m) => output.info(m),
+    warn: (m) => output.warn(m),
+    error: (m) => output.error(m),
+  };
+  context.subscriptions.push(output);
+
+  let settings = readSettings();
+
+  // ---------- audio ----------
+  const engine = new AudioEngine();
+  const bank = new SoundBank({
+    soundsDir: path.join(context.extensionPath, 'media', 'sounds'),
+    readFile: async (p) => new Uint8Array(await fs.readFile(p)),
+    warn: (m) => void vscode.window.showWarningMessage(m),
+    log,
+  });
+  const warnedDecodes = new Set<string>();
+
+  async function pushAllAssets(): Promise<void> {
+    const { assets, mapping } = await bank.buildAssets(settings);
+    engine.setMapping(mapping);
+    provider.post({
+      type: 'init', sounds: assets,
+      masterGain: engine.masterGainLinear(),
+      muted: !settings.enabled,
+      volumePercent: settings.volume,
+    });
+  }
+
+  const provider = new SoundHostViewProvider({
+    extensionUri: context.extensionUri,
+    log,
+    onDisposed: () => engine.setSink(undefined),
+    onMessage: (msg: WebviewToHostMessage) => {
+      switch (msg.type) {
+        case 'ready':
+          engine.setSink({ post: (m) => provider.post(m) });
+          engine.updateSettings(settings);
+          engine.markReady();
+          void pushAllAssets();
+          break;
+        case 'decodeResult':
+          if (!msg.ok && !warnedDecodes.has(msg.id)) {
+            warnedDecodes.add(msg.id);
+            log.warn(`decode failed for ${msg.id}: ${msg.error ?? 'unknown'}`);
+            if (msg.id.startsWith('c:') || msg.id.startsWith('p:')) {
+              void vscode.window.showWarningMessage(
+                `Fancy Editor Sounds: could not decode custom sound (${msg.id}). Using the default.`);
+            }
+          }
+          break;
+        case 'setVolumeRequest':
+          void getConfig().update('volume', msg.percent, vscode.ConfigurationTarget.Global);
+          break;
+        case 'toggleMuteRequest':
+          void getConfig().update('enabled', !settings.enabled, vscode.ConfigurationTarget.Global);
+          break;
+        case 'log':
+          log[msg.level](`[webview] ${msg.message}`);
+          break;
+      }
+    },
+  });
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider(SoundHostViewProvider.viewId, provider,
+      { webviewOptions: { retainContextWhenHidden: true } }));
+
+  // ---------- metrics / colors ----------
+  function getMetrics(): EditorMetrics {
+    const editorCfg = vscode.workspace.getConfiguration('editor');
+    const tabSizeRaw = vscode.window.activeTextEditor?.options.tabSize;
+    const tabSize = typeof tabSizeRaw === 'number' ? tabSizeRaw : 4;
+    return computeMetrics(
+      <T,>(section: string, key: string, def: T): T =>
+        vscode.workspace.getConfiguration(section).get<T>(key, def),
+      tabSize);
+  }
+  function getCharColor(): string {
+    if (settings.animation.characterColor) return settings.animation.characterColor;
+    switch (vscode.window.activeColorTheme.kind) {
+      case vscode.ColorThemeKind.Light:
+      case vscode.ColorThemeKind.HighContrastLight:
+        return '#333333';
+      case vscode.ColorThemeKind.HighContrast:
+        return '#ffffff';
+      default:
+        return '#d4d4d4';
+    }
+  }
+
+  // ---------- decorations ----------
+  const renderer = new DecorationRenderer({
+    createDecoration: (css) => {
+      const type = vscode.window.createTextEditorDecorationType({
+        before: { contentText: '', textDecoration: css },
+        rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed,
+      });
+      return { key: type, dispose: () => type.dispose() };
+    },
+    applyDecoration: (key, editorId, anchor) => {
+      const editor = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === editorId);
+      if (!editor) { (key as vscode.TextEditorDecorationType).dispose(); return; }
+      const clampedLine = Math.min(anchor.line, editor.document.lineCount - 1);
+      const pos = new vscode.Position(clampedLine, 0);
+      editor.setDecorations(key as vscode.TextEditorDecorationType, [new vscode.Range(pos, pos)]);
+    },
+  });
+  context.subscriptions.push({ dispose: () => renderer.disposeAll() });
+
+  const styleFor = (metrics: EditorMetrics, color: string): SvgStyle => ({
+    fontFamily: metrics.fontFamily, fontSize: metrics.fontSize,
+    lineHeight: metrics.lineHeight, color, fontScale: metrics.fontScale,
+  });
+
+  const deleteAnimator = new DeleteAnimator({
+    renderer,
+    playZapReached: (rate) => engine.play('zapReached', { playbackRate: rate }),
+  });
+  const typingAnimator = new TypingAnimator({
+    showPersistent: (editorId, anchor: AnchorPos, phase, char, metrics, color) => {
+      const svg: BuiltSvg = buildBalloonSvg(char, styleFor(metrics, color), phase);
+      return renderer.showPersistent(editorId, anchor, svg, metrics);
+    },
+  });
+  deleteAnimator.updateSettings(settings);
+  typingAnimator.updateSettings(settings);
+  context.subscriptions.push({ dispose: () => { deleteAnimator.dispose(); typingAnimator.dispose(); } });
+
+  // Note: DecorationRenderer anchors at column 0 of the anchor line (see applyDecoration
+  // clamping) — buildCss computes the left offset from anchor.character, so decorations
+  // land on the right column even though the range is at column 0.
+
+  // ---------- document snapshots ----------
+  // Only real editing surfaces are tracked; output/log/git virtual documents
+  // change constantly and must not be snapshotted (perf) or sounded.
+  const TRACKED_SCHEMES = new Set(['file', 'untitled', 'vscode-notebook-cell']);
+  const snapshots = new Map<string, string>();
+  const snapshot = (doc: vscode.TextDocument): void => {
+    if (!TRACKED_SCHEMES.has(doc.uri.scheme)) return;
+    const text = doc.getText();
+    snapshots.set(doc.uri.toString(), text.length > MAX_TRACKED_DOC_BYTES ? '' : text);
+  };
+  for (const doc of vscode.workspace.textDocuments) snapshot(doc);
+
+  // ---------- editor events ----------
+  const controller = new EditorEventController({
+    onDocChange: (h) => context.subscriptions.push(vscode.workspace.onDidChangeTextDocument((e) => {
+      const uri = e.document.uri.toString();
+      const prev = snapshots.get(uri);
+      const active = vscode.window.activeTextEditor;
+      h({
+        uri,
+        event: {
+          reason: e.reason as 1 | 2 | undefined,
+          changes: e.contentChanges.map((c) => ({
+            rangeOffset: c.rangeOffset, rangeLength: c.rangeLength, text: c.text,
+            startLine: c.range.start.line, startCharacter: c.range.start.character,
+          })),
+        },
+        prevTextProvider: () => prev ?? '',
+        isActiveEditor: active !== undefined && active.document === e.document && prev !== undefined,
+        editorId: uri,
+        tabSize: typeof active?.options.tabSize === 'number' ? active.options.tabSize : 4,
+      });
+      snapshot(e.document);
+    })),
+    onSelectionChange: (h) => context.subscriptions.push(vscode.window.onDidChangeTextEditorSelection((e) => {
+      if (e.textEditor !== vscode.window.activeTextEditor) return;
+      const doc = e.textEditor.document;
+      const sel = e.selections[0];
+      if (!sel) return;
+      const length = doc.offsetAt(sel.end) - doc.offsetAt(sel.start);
+      const lastLine = doc.lineAt(doc.lineCount - 1);
+      h({
+        uri: doc.uri.toString(),
+        kind: e.kind as 1 | 2 | 3 | undefined,
+        length,
+        isEmpty: sel.isEmpty,
+        activeLine: sel.active.line,
+        activeCharacter: sel.active.character,
+        text: !sel.isEmpty && length >= 2 && length <= 64 ? doc.getText(sel) : '',
+        docLength: doc.offsetAt(lastLine.range.end),
+        editorId: doc.uri.toString(),
+      });
+    })),
+    onWillSave: (h) => context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((e) => {
+      h({
+        reason: e.reason as 1 | 2 | 3,
+        isActiveDocument: vscode.window.activeTextEditor?.document === e.document,
+      });
+    })),
+    onDocClosed: (h) => context.subscriptions.push(vscode.workspace.onDidCloseTextDocument((d) => {
+      snapshots.delete(d.uri.toString());
+      h(d.uri.toString());
+    })),
+  }, {
+    player: engine,
+    deleteAnimator,
+    typingAnimator,
+    getMetrics,
+    getCharColor,
+    log,
+  });
+  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(snapshot));
+
+  // ---------- interface events ----------
+  new InterfaceEventListener({
+    onDidChangeActiveTextEditor: (h) => context.subscriptions.push(
+      vscode.window.onDidChangeActiveTextEditor((e) =>
+        h(e ? { id: e.document.uri.toString() } : undefined))),
+    onDidOpenTerminal: (h) => context.subscriptions.push(vscode.window.onDidOpenTerminal(() => h())),
+    onDidCloseTerminal: (h) => context.subscriptions.push(vscode.window.onDidCloseTerminal(() => h())),
+    onDidStartDebugSession: (h) => context.subscriptions.push(vscode.debug.onDidStartDebugSession(() => h())),
+    onDidTerminateDebugSession: (h) => context.subscriptions.push(vscode.debug.onDidTerminateDebugSession(() => h())),
+    onDidEndTaskProcess: (h) => context.subscriptions.push(vscode.tasks.onDidEndTaskProcess((e) => h({ exitCode: e.exitCode }))),
+    onDidChangeBreakpoints: (h) => context.subscriptions.push(vscode.debug.onDidChangeBreakpoints((e) =>
+      h({ addedCount: e.added.length, removedCount: e.removed.length }))),
+    onDidChangeVisibleRanges: (h) => context.subscriptions.push(vscode.window.onDidChangeTextEditorVisibleRanges((e) =>
+      h({ editorId: e.textEditor.document.uri.toString(), topLine: e.visibleRanges[0]?.start.line ?? 0 }))),
+  }, engine, log);
+
+  // ---------- status bar ----------
+  const statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+  context.subscriptions.push(statusItem);
+  const status = new StatusController({
+    get text() { return statusItem.text; },
+    set text(v: string) { statusItem.text = v; },
+    get tooltip() { return String(statusItem.tooltip ?? ''); },
+    set tooltip(v: string) { statusItem.tooltip = v; },
+    get command() { return String(statusItem.command ?? ''); },
+    set command(v: string) { statusItem.command = v; },
+    show: () => statusItem.show(),
+  });
+  const refreshStatus = (): void => status.update(settings.enabled, engine.ready);
+  engine.onStatusChange(refreshStatus);
+  refreshStatus();
+
+  // ---------- commands ----------
+  const handlers = registerCommandHandlers({
+    engine,
+    bank,
+    upsertAssets: (assets) => provider.post({ type: 'upsertSounds', sounds: assets }),
+    showQuickPick: (items, placeholder, onDidChangeActive) => new Promise((resolve) => {
+      const qp = vscode.window.createQuickPick();
+      qp.items = items.map((i) => ({ label: i.label, description: i.description }));
+      qp.placeholder = placeholder;
+      qp.matchOnDescription = true;
+      const byLabel = new Map(items.map((i) => [i.label, i]));
+      if (onDidChangeActive) {
+        qp.onDidChangeActive((active) => {
+          const item = active[0] && byLabel.get(active[0].label);
+          if (item) onDidChangeActive(item);
+        });
+      }
+      qp.onDidAccept(() => {
+        const item = qp.selectedItems[0] && byLabel.get(qp.selectedItems[0].label);
+        qp.hide();
+        resolve(item);
+      });
+      qp.onDidHide(() => { qp.dispose(); resolve(undefined); });
+      qp.show();
+    }),
+    showOpenDialog: async () => {
+      const picked = await vscode.window.showOpenDialog({
+        canSelectMany: false,
+        filters: { Audio: ['wav', 'mp3', 'ogg'] },
+        title: 'Pick a sound file',
+      });
+      return picked?.[0]?.fsPath;
+    },
+    getCustomSounds: () => settings.customSounds,
+    updateCustomSounds: async (v) => {
+      await getConfig().update('customSounds', v, vscode.ConfigurationTarget.Global);
+    },
+    showInfo: (m) => void vscode.window.showInformationMessage(m),
+  });
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('fancyEditorSounds.changeSound', () => handlers.changeSound()),
+    vscode.commands.registerCommand('fancyEditorSounds.testSound', () => handlers.testSound()),
+    vscode.commands.registerCommand('fancyEditorSounds.toggleMute', () =>
+      getConfig().update('enabled', !settings.enabled, vscode.ConfigurationTarget.Global)),
+    vscode.commands.registerCommand('fancyEditorSounds.openSettings', () =>
+      vscode.commands.executeCommand('workbench.action.openSettings', 'fancyEditorSounds')),
+    vscode.commands.registerCommand('fancyEditorSounds.showAudioHost', () =>
+      vscode.commands.executeCommand('fancyEditorSounds.audioHost.focus')),
+    vscode.commands.registerCommand('fancyEditorSounds.copyWithSound', async () => {
+      controller.handleCopyCommand();
+      await vscode.commands.executeCommand('editor.action.clipboardCopyAction');
+    }),
+  );
+
+  // ---------- settings watcher ----------
+  context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (!e.affectsConfiguration('fancyEditorSounds')) return;
+    const customChanged = e.affectsConfiguration('fancyEditorSounds.customSounds');
+    settings = readSettings();
+    engine.updateSettings(settings);
+    deleteAnimator.updateSettings(settings);
+    typingAnimator.updateSettings(settings);
+    refreshStatus();
+    if (customChanged && engine.ready) void pushAllAssets();
+  }));
+
+  // ---------- audio host auto-reveal ----------
+  setTimeout(() => {
+    if (provider.resolved || !settings.audioHostAutoReveal) return;
+    log.info('auto-revealing audio host view');
+    void vscode.commands.executeCommand('fancyEditorSounds.audioHost.focus').then(() =>
+      setTimeout(() => void vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'), 600));
+  }, 3000);
+
+  log.info('fancy-editor-sounds activated');
 }
 
 export function deactivate(): void {}
