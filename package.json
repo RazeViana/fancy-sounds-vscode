@@ -1,17 +1,32 @@
 {
   "name": "fancy-editor-sounds",
   "displayName": "Fancy Editor Sounds",
-  "description": "Typing sounds and delete animations — a port of the Godot Fancy Editor Sounds plugin. Standard, zap and gravity delete animations, typing balloons, UI sounds, custom sounds.",
+  "description": "Typing sounds and delete animations — a port of the Godot Fancy Editor Sounds plugin. Standard and gravity delete animations, typing balloons, UI sounds, custom sounds.",
   "version": "0.1.0",
-  "publisher": "fancy-editor-sounds-dev",
-  "repository": { "type": "git", "url": "https://github.com/placeholder/fancy-sounds-vscode" },
+  "publisher": "Raze",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/placeholder/fancy-sounds-vscode"
+  },
   "license": "MIT",
   "icon": "media/icon.png",
-  "engines": { "vscode": "^1.85.0" },
-  "categories": ["Other"],
-  "keywords": ["sounds", "typing", "keyboard", "fun", "animations"],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "sounds",
+    "typing",
+    "keyboard",
+    "fun",
+    "animations"
+  ],
   "main": "./dist/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "views": {
       "explorer": [
@@ -26,12 +41,36 @@
       ]
     },
     "commands": [
-      { "command": "fancyEditorSounds.changeSound", "title": "Change Sound for Action…", "category": "Fancy Editor Sounds" },
-      { "command": "fancyEditorSounds.testSound", "title": "Test Play Action…", "category": "Fancy Editor Sounds" },
-      { "command": "fancyEditorSounds.toggleMute", "title": "Toggle Mute", "category": "Fancy Editor Sounds" },
-      { "command": "fancyEditorSounds.openSettings", "title": "Open Settings", "category": "Fancy Editor Sounds" },
-      { "command": "fancyEditorSounds.showAudioHost", "title": "Show Audio Host View", "category": "Fancy Editor Sounds" },
-      { "command": "fancyEditorSounds.copyWithSound", "title": "Copy (with sound)", "category": "Fancy Editor Sounds" }
+      {
+        "command": "fancyEditorSounds.changeSound",
+        "title": "Change Sound for Action…",
+        "category": "Fancy Editor Sounds"
+      },
+      {
+        "command": "fancyEditorSounds.testSound",
+        "title": "Test Play Action…",
+        "category": "Fancy Editor Sounds"
+      },
+      {
+        "command": "fancyEditorSounds.toggleMute",
+        "title": "Toggle Mute",
+        "category": "Fancy Editor Sounds"
+      },
+      {
+        "command": "fancyEditorSounds.openSettings",
+        "title": "Open Settings",
+        "category": "Fancy Editor Sounds"
+      },
+      {
+        "command": "fancyEditorSounds.showAudioHost",
+        "title": "Show Audio Host View",
+        "category": "Fancy Editor Sounds"
+      },
+      {
+        "command": "fancyEditorSounds.copyWithSound",
+        "title": "Copy (with sound)",
+        "category": "Fancy Editor Sounds"
+      }
     ],
     "keybindings": [
       {
@@ -44,50 +83,232 @@
     "configuration": {
       "title": "Fancy Editor Sounds",
       "properties": {
-        "fancyEditorSounds.enabled": { "type": "boolean", "default": true, "description": "Master on/off switch for every sound and animation. Turning this off is the same as clicking the mute button in the status bar." },
-        "fancyEditorSounds.volume": { "type": "number", "default": 26, "minimum": 0, "maximum": 100, "description": "Master volume, 0-100. This is the only way to change volume (there is no slider). The scale is perceptual: 0 = silent (-80 dB), 100 = full (0 dB)." },
-        "fancyEditorSounds.codeEditor.enabled": { "type": "boolean", "default": true, "description": "Enable sounds for actions inside the text editor (typing, deleting, selecting, undo, save, and so on). Turn off to keep only interface sounds." },
-        "fancyEditorSounds.codeEditor.interceptCopyKeybinding": { "type": "boolean", "default": true, "description": "Bind Ctrl+C / Cmd+C (only while the editor is focused) to play the copy sound and then run the normal copy. Disable this if it conflicts with another extension's copy keybinding." },
-        "fancyEditorSounds.codeEditor.sounds.typing": { "type": "boolean", "default": true, "description": "Play a keypress sound for each character you type." },
-        "fancyEditorSounds.codeEditor.sounds.deleting": { "type": "boolean", "default": true, "description": "Play a sound when you delete text (Backspace, Delete, or cut)." },
-        "fancyEditorSounds.codeEditor.sounds.selecting": { "type": "boolean", "default": true, "description": "Play a tick while extending a selection; its pitch rises with selection size and speed." },
-        "fancyEditorSounds.codeEditor.sounds.selectingWord": { "type": "boolean", "default": true, "description": "Play a sound when you select a whole word (for example by double-clicking)." },
-        "fancyEditorSounds.codeEditor.sounds.selectingAll": { "type": "boolean", "default": true, "description": "Play a sound for a large jump in selection, such as Select All or shift+arrow by line." },
-        "fancyEditorSounds.codeEditor.sounds.deselecting": { "type": "boolean", "default": true, "description": "Play a sound when a selection collapses back to a plain caret." },
-        "fancyEditorSounds.codeEditor.sounds.caretMoving": { "type": "boolean", "default": true, "description": "Play a soft tick when the caret moves without typing (arrow keys, clicking)." },
-        "fancyEditorSounds.codeEditor.sounds.undo": { "type": "boolean", "default": true, "description": "Play a sound on Undo." },
-        "fancyEditorSounds.codeEditor.sounds.redo": { "type": "boolean", "default": true, "description": "Play a sound on Redo." },
-        "fancyEditorSounds.codeEditor.sounds.copy": { "type": "boolean", "default": true, "description": "Play a sound on Copy. Requires the Ctrl+C interception setting above to be on." },
-        "fancyEditorSounds.codeEditor.sounds.paste": { "type": "boolean", "default": true, "description": "Play a sound on Paste." },
-        "fancyEditorSounds.codeEditor.sounds.save": { "type": "boolean", "default": true, "description": "Play an impact sound when you save a file (Ctrl+S)." },
-        "fancyEditorSounds.interface.enabled": { "type": "boolean", "default": true, "description": "Enable interface sounds outside the text editor (see the individual toggles below)." },
-        "fancyEditorSounds.interface.volume": { "type": "number", "default": 100, "minimum": 0, "maximum": 200, "description": "Volume of interface sounds relative to the master volume, 0-200. 100 = same as master, 200 = +6 dB louder, 50 = -6 dB quieter." },
-        "fancyEditorSounds.interface.sounds.tabSwitch": { "type": "boolean", "default": true, "description": "Play a tick when you switch between open editor tabs." },
-        "fancyEditorSounds.interface.sounds.terminalToggle": { "type": "boolean", "default": true, "description": "Play a sound when an integrated terminal is opened or closed." },
-        "fancyEditorSounds.interface.sounds.debugSession": { "type": "boolean", "default": true, "description": "Play a sound when a debug session starts or stops." },
-        "fancyEditorSounds.interface.sounds.taskResult": { "type": "boolean", "default": true, "description": "Play a sound when a task finishes: a success chime for exit code 0, an error sound otherwise." },
-        "fancyEditorSounds.interface.sounds.breakpointToggle": { "type": "boolean", "default": true, "description": "Play a sound when a breakpoint is added or removed." },
-        "fancyEditorSounds.interface.sounds.scrollTick": { "type": "boolean", "default": true, "description": "Play a soft tick while scrolling the editor, pitched by direction." },
-        "fancyEditorSounds.animation.enabled": { "type": "boolean", "default": true, "description": "Master switch for the on-screen delete and typing animations. Turn off to keep sounds only." },
-        "fancyEditorSounds.animation.standardDelete": { "type": "boolean", "default": true, "description": "When deleting on a single line, the removed text drops downward and fades out in place. Can run together with the gravity fly-away below." },
-        "fancyEditorSounds.animation.flyingDelete": { "type": "boolean", "default": true, "description": "Deleted characters break off and fly away with gravity physics (they arc outward, fall, spin, and fade). Tune the motion with the gravity settings below." },
-        "fancyEditorSounds.animation.typingBalloon": { "type": "boolean", "default": true, "description": "Typed characters float up like balloons and drop with a little squish when you finish a word." },
-        "fancyEditorSounds.animation.showDeletedOnTabbing": { "type": "boolean", "default": true, "description": "When indenting lines with Tab, animate the affected lines' text with the fly-away effect. Requires 'flyingDelete'." },
-        "fancyEditorSounds.animation.maxDeletedCharacters": { "type": "number", "default": 25, "minimum": 0, "maximum": 200, "description": "Maximum number of characters that fly away in a single delete. Large deletions are capped to this for performance; 0 disables the fly-away sprites." },
-        "fancyEditorSounds.animation.characterColor": { "type": "string", "default": "", "description": "CSS color for the animated characters (for example '#ff8800'). Leave empty to pick automatically based on your color theme." },
-        "fancyEditorSounds.animation.gravity.gravity": { "type": "number", "default": 8, "minimum": -100, "maximum": 100, "description": "Downward acceleration applied to flying characters. Higher = they fall faster; negative = they float upward." },
-        "fancyEditorSounds.animation.gravity.startForceMultiplier": { "type": "number", "default": 1, "minimum": -5, "maximum": 5, "description": "Scales the initial launch velocity of flying characters. Higher = they shoot out faster and farther." },
-        "fancyEditorSounds.animation.gravity.startForceXMin": { "type": "number", "default": -300, "minimum": -2000, "maximum": 2000, "description": "Minimum horizontal launch velocity (leftward when negative). Each character picks a random value between this and the X max." },
-        "fancyEditorSounds.animation.gravity.startForceXMax": { "type": "number", "default": 100, "minimum": -2000, "maximum": 2000, "description": "Maximum horizontal launch velocity (rightward when positive). Each character picks a random value between the X min and this." },
-        "fancyEditorSounds.animation.gravity.startForceYMin": { "type": "number", "default": -500, "minimum": -2000, "maximum": 2000, "description": "Minimum vertical launch velocity. Negative values throw characters upward before gravity pulls them down." },
-        "fancyEditorSounds.animation.gravity.startForceYMax": { "type": "number", "default": -200, "minimum": -2000, "maximum": 2000, "description": "Maximum vertical launch velocity. Each character picks a random value between the Y min and this." },
+        "fancyEditorSounds.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Master on/off switch for every sound and animation. Turning this off is the same as clicking the mute button in the status bar."
+        },
+        "fancyEditorSounds.volume": {
+          "type": "number",
+          "default": 26,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Master volume, 0-100. This is the only way to change volume (there is no slider). The scale is perceptual: 0 = silent (-80 dB), 100 = full (0 dB)."
+        },
+        "fancyEditorSounds.codeEditor.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable sounds for actions inside the text editor (typing, deleting, selecting, undo, save, and so on). Turn off to keep only interface sounds."
+        },
+        "fancyEditorSounds.codeEditor.interceptCopyKeybinding": {
+          "type": "boolean",
+          "default": true,
+          "description": "Bind Ctrl+C / Cmd+C (only while the editor is focused) to play the copy sound and then run the normal copy. Disable this if it conflicts with another extension's copy keybinding."
+        },
+        "fancyEditorSounds.codeEditor.sounds.typing": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a keypress sound for each character you type."
+        },
+        "fancyEditorSounds.codeEditor.sounds.deleting": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound when you delete text (Backspace, Delete, or cut)."
+        },
+        "fancyEditorSounds.codeEditor.sounds.selecting": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a tick while extending a selection; its pitch rises with selection size and speed."
+        },
+        "fancyEditorSounds.codeEditor.sounds.selectingWord": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound when you select a whole word (for example by double-clicking)."
+        },
+        "fancyEditorSounds.codeEditor.sounds.selectingAll": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound for a large jump in selection, such as Select All or shift+arrow by line."
+        },
+        "fancyEditorSounds.codeEditor.sounds.deselecting": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound when a selection collapses back to a plain caret."
+        },
+        "fancyEditorSounds.codeEditor.sounds.caretMoving": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a soft tick when the caret moves without typing (arrow keys, clicking)."
+        },
+        "fancyEditorSounds.codeEditor.sounds.undo": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound on Undo."
+        },
+        "fancyEditorSounds.codeEditor.sounds.redo": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound on Redo."
+        },
+        "fancyEditorSounds.codeEditor.sounds.copy": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound on Copy. Requires the Ctrl+C interception setting above to be on."
+        },
+        "fancyEditorSounds.codeEditor.sounds.paste": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound on Paste."
+        },
+        "fancyEditorSounds.codeEditor.sounds.save": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play an impact sound when you save a file (Ctrl+S)."
+        },
+        "fancyEditorSounds.interface.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable interface sounds outside the text editor (see the individual toggles below)."
+        },
+        "fancyEditorSounds.interface.volume": {
+          "type": "number",
+          "default": 100,
+          "minimum": 0,
+          "maximum": 200,
+          "description": "Volume of interface sounds relative to the master volume, 0-200. 100 = same as master, 200 = +6 dB louder, 50 = -6 dB quieter."
+        },
+        "fancyEditorSounds.interface.sounds.tabSwitch": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a tick when you switch between open editor tabs."
+        },
+        "fancyEditorSounds.interface.sounds.terminalToggle": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound when an integrated terminal is opened or closed."
+        },
+        "fancyEditorSounds.interface.sounds.debugSession": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound when a debug session starts or stops."
+        },
+        "fancyEditorSounds.interface.sounds.taskResult": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound when a task finishes: a success chime for exit code 0, an error sound otherwise."
+        },
+        "fancyEditorSounds.interface.sounds.breakpointToggle": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a sound when a breakpoint is added or removed."
+        },
+        "fancyEditorSounds.interface.sounds.scrollTick": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play a soft tick while scrolling the editor, pitched by direction."
+        },
+        "fancyEditorSounds.animation.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Master switch for the on-screen delete and typing animations. Turn off to keep sounds only."
+        },
+        "fancyEditorSounds.animation.standardDelete": {
+          "type": "boolean",
+          "default": true,
+          "description": "When deleting on a single line, the removed text drops downward and fades out in place. Can run together with the gravity fly-away below."
+        },
+        "fancyEditorSounds.animation.flyingDelete": {
+          "type": "boolean",
+          "default": true,
+          "description": "Deleted characters break off and fly away with gravity physics (they arc outward, fall, spin, and fade). Tune the motion with the gravity settings below."
+        },
+        "fancyEditorSounds.animation.typingBalloon": {
+          "type": "boolean",
+          "default": true,
+          "description": "Typed characters float up like balloons and drop with a little squish when you finish a word."
+        },
+        "fancyEditorSounds.animation.showDeletedOnTabbing": {
+          "type": "boolean",
+          "default": true,
+          "description": "When indenting lines with Tab, animate the affected lines' text with the fly-away effect. Requires 'flyingDelete'."
+        },
+        "fancyEditorSounds.animation.maxDeletedCharacters": {
+          "type": "number",
+          "default": 25,
+          "minimum": 0,
+          "maximum": 200,
+          "description": "Maximum number of characters that fly away in a single delete. Large deletions are capped to this for performance; 0 disables the fly-away sprites."
+        },
+        "fancyEditorSounds.animation.characterColor": {
+          "type": "string",
+          "default": "",
+          "description": "CSS color for the animated characters (for example '#ff8800'). Leave empty to pick automatically based on your color theme."
+        },
+        "fancyEditorSounds.animation.gravity.gravity": {
+          "type": "number",
+          "default": 8,
+          "minimum": -100,
+          "maximum": 100,
+          "description": "Downward acceleration applied to flying characters. Higher = they fall faster; negative = they float upward."
+        },
+        "fancyEditorSounds.animation.gravity.startForceMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": -5,
+          "maximum": 5,
+          "description": "Scales the initial launch velocity of flying characters. Higher = they shoot out faster and farther."
+        },
+        "fancyEditorSounds.animation.gravity.startForceXMin": {
+          "type": "number",
+          "default": -300,
+          "minimum": -2000,
+          "maximum": 2000,
+          "description": "Minimum horizontal launch velocity (leftward when negative). Each character picks a random value between this and the X max."
+        },
+        "fancyEditorSounds.animation.gravity.startForceXMax": {
+          "type": "number",
+          "default": 100,
+          "minimum": -2000,
+          "maximum": 2000,
+          "description": "Maximum horizontal launch velocity (rightward when positive). Each character picks a random value between the X min and this."
+        },
+        "fancyEditorSounds.animation.gravity.startForceYMin": {
+          "type": "number",
+          "default": -500,
+          "minimum": -2000,
+          "maximum": 2000,
+          "description": "Minimum vertical launch velocity. Negative values throw characters upward before gravity pulls them down."
+        },
+        "fancyEditorSounds.animation.gravity.startForceYMax": {
+          "type": "number",
+          "default": -200,
+          "minimum": -2000,
+          "maximum": 2000,
+          "description": "Maximum vertical launch velocity. Each character picks a random value between the Y min and this."
+        },
         "fancyEditorSounds.customSounds": {
           "type": "object",
           "default": {},
           "description": "Override the sound for specific actions. Key = action id (for example 'typing', 'deleting', 'save', 'uiTabSwitch'). Value = an absolute path to a .wav/.mp3/.ogg file, a bundled sound as 'builtin:<file>' (for example 'builtin:notch-tick.wav'), or an array of those for 'typing' to rotate between several. Tip: use the 'Fancy Editor Sounds: Change Sound for Action…' command for a guided picker.",
-          "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
         },
-        "fancyEditorSounds.audioHost.autoReveal": { "type": "boolean", "default": true, "description": "Briefly reveal the hidden 'Fancy Sounds' view in the Explorer once per window so audio can start without a click. Turn off if you never want the view focused automatically." }
+        "fancyEditorSounds.audioHost.autoReveal": {
+          "type": "boolean",
+          "default": true,
+          "description": "Briefly reveal the hidden 'Fancy Sounds' view in the Explorer once per window so audio can start without a click. Turn off if you never want the view focused automatically."
+        }
       }
     }
   },
