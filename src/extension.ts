@@ -10,10 +10,8 @@ import { WebviewToHostMessage } from './audio/messages';
 import { EditorEventController } from './events/editorEventController';
 import { InterfaceEventListener } from './events/interfaceEvents';
 import { computeMetrics, EditorMetrics } from './anim/metrics';
-import { DecorationRenderer, AnchorPos } from './anim/decorationRenderer';
+import { DecorationRenderer } from './anim/decorationRenderer';
 import { DeleteAnimator } from './anim/deleteAnimator';
-import { TypingAnimator } from './anim/typingAnimator';
-import { buildBalloonSvg, BuiltSvg, SvgStyle } from './anim/svgFactory';
 import { registerCommandHandlers } from './commands/commands';
 import { StatusController } from './statusBar';
 import { Logger } from './log';
@@ -154,21 +152,9 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   context.subscriptions.push({ dispose: () => renderer.disposeAll() });
 
-  const styleFor = (metrics: EditorMetrics, color: string): SvgStyle => ({
-    fontFamily: metrics.fontFamily, fontSize: metrics.fontSize,
-    lineHeight: metrics.lineHeight, color, fontScale: metrics.fontScale,
-  });
-
   const deleteAnimator = new DeleteAnimator({ renderer });
-  const typingAnimator = new TypingAnimator({
-    showPersistent: (editorId, anchor: AnchorPos, phase, char, metrics, color) => {
-      const svg: BuiltSvg = buildBalloonSvg(char, styleFor(metrics, color), phase);
-      return renderer.showPersistent(editorId, anchor, svg, metrics);
-    },
-  });
   deleteAnimator.updateSettings(settings);
-  typingAnimator.updateSettings(settings);
-  context.subscriptions.push({ dispose: () => { deleteAnimator.dispose(); typingAnimator.dispose(); } });
+  context.subscriptions.push({ dispose: () => deleteAnimator.dispose() });
 
   // Note: DecorationRenderer anchors at column 0 of the anchor line (see applyDecoration
   // clamping) — buildCss computes the left offset from anchor.character, so decorations
@@ -250,7 +236,6 @@ export function activate(context: vscode.ExtensionContext): void {
   }, {
     player: engine,
     deleteAnimator,
-    typingAnimator,
     getMetrics,
     getCharColor,
     log,
@@ -351,7 +336,6 @@ export function activate(context: vscode.ExtensionContext): void {
     settings = readSettings();
     engine.updateSettings(settings);
     deleteAnimator.updateSettings(settings);
-    typingAnimator.updateSettings(settings);
     refreshStatus();
     if (customChanged && engine.ready) void pushAllAssets();
   }));

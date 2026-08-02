@@ -3,12 +3,6 @@ import { EditorMetrics } from './metrics';
 
 export interface AnchorPos { line: number; character: number }
 
-export interface DecorationHandle {
-  swap(svg: BuiltSvg): void;
-  dispose(): void;
-  readonly disposed: boolean;
-}
-
 export interface RendererDeps {
   createDecoration(css: string): { key: unknown; dispose(): void };
   applyDecoration(key: unknown, editorId: string, anchor: AnchorPos): void;
@@ -22,7 +16,6 @@ interface Live { dispose(): void; timer?: unknown }
 
 export class DecorationRenderer {
   private bursts: Live[] = [];
-  private persistents = new Set<DecorationHandle>();
   private setT: (cb: () => void, ms: number) => unknown;
   private clearT: (h: unknown) => void;
 
@@ -31,7 +24,7 @@ export class DecorationRenderer {
     this.clearT = deps.clearTimeoutFn ?? ((h) => clearTimeout(h as NodeJS.Timeout));
   }
 
-  get liveCount(): number { return this.bursts.length + this.persistents.size; }
+  get liveCount(): number { return this.bursts.length; }
 
   buildCss(anchor: AnchorPos, svg: BuiltSvg, metrics: EditorMetrics): string {
     const left = anchor.character * metrics.charWidth + svg.offsetX;
@@ -61,30 +54,7 @@ export class DecorationRenderer {
     while (this.bursts.length > MAX_CONCURRENT_BURSTS) this.bursts[0].dispose();
   }
 
-  showPersistent(editorId: string, anchor: AnchorPos, svg: BuiltSvg, metrics: EditorMetrics): DecorationHandle {
-    let dec = this.create(editorId, anchor, svg, metrics);
-    let disposed = false;
-    const self = this;
-    const handle: DecorationHandle = {
-      get disposed() { return disposed; },
-      swap(next: BuiltSvg) {
-        if (disposed) return;
-        dec.dispose();
-        dec = self.create(editorId, anchor, next, metrics);
-      },
-      dispose() {
-        if (disposed) return;
-        disposed = true;
-        dec.dispose();
-        self.persistents.delete(handle);
-      },
-    };
-    this.persistents.add(handle);
-    return handle;
-  }
-
   disposeAll(): void {
     while (this.bursts.length > 0) this.bursts[0].dispose();
-    for (const h of [...this.persistents]) h.dispose();
   }
 }

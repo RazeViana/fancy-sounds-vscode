@@ -11,8 +11,6 @@ Sounds and animations for typing in VS Code — a port of the Godot editor plugi
 - **Delete animations** — deleted characters break off and *tumble away under
   gravity* (they arc out, fall, spin, and fade), and/or **drop and fade in place**
   (standard). Both can run together. Indenting lines animates them too.
-- **Typing balloons** — typed characters float above the caret and squish down
-  when you complete a word.
 - **Interface sounds** — editor tab switches, terminal open/close, debug
   start/stop, task success/failure, breakpoints, and scroll ticks.
 - **Custom sounds** — swap any action's sound for one of the 30 bundled samples
@@ -38,7 +36,7 @@ tick and then performs the normal copy. Disable with
 Everything lives under `fancyEditorSounds.*`, and every option has a description
 in the Settings UI. Highlights: master `volume`, per-action toggles under
 `codeEditor.sounds.*` and `interface.sounds.*`, animation switches
-(`standardDelete`, `flyingDelete`, `typingBalloon`, `showDeletedOnTabbing`,
+(`standardDelete`, `flyingDelete`, `showDeletedOnTabbing`,
 `maxDeletedCharacters`, `characterColor`), gravity physics (`gravity.*` — tune
 how deleted characters launch, fall, and spin), and `customSounds`. All changes
 apply instantly.

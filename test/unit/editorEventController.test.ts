@@ -18,18 +18,12 @@ function setup() {
   const played: Array<{ action: ActionId; rate?: number }> = [];
   const deletions: string[] = [];
   const indents: string[][] = [];
-  const typed: Array<{ char: string; line: number; character: number }> = [];
-  let completions = 0;
   let now = 100_000;
   const controller = new EditorEventController(sources, {
     player: { play: (a, o) => played.push({ action: a, rate: o?.playbackRate }) },
     deleteAnimator: {
       onDeletion: (_e, ds) => deletions.push(ds.map((d) => d.removedText).join('|')),
       onIndent: (_e, lines) => indents.push(lines),
-    },
-    typingAnimator: {
-      onTyped: (_e, char, line, character) => typed.push({ char, line, character }),
-      completeWord: () => completions++,
     },
     getMetrics: () => metrics,
     getCharColor: () => '#fff',
@@ -47,44 +41,39 @@ function setup() {
       uri: 'file:///a.ts', kind: 1, length: 0, isEmpty: true, activeLine: 0,
       activeCharacter: 0, text: '', docLength: 100, editorId: 'e1', ...over,
     });
-  return { handlers, played, deletions, indents, typed, completions: () => completions, controller, doc, sel, advance: (ms: number) => { now += ms; } };
+  return { handlers, played, deletions, indents, controller, doc, sel, advance: (ms: number) => { now += ms; } };
 }
 
 const ch = (o: Partial<{ rangeOffset: number; rangeLength: number; text: string; startLine: number; startCharacter: number }>) =>
   ({ rangeOffset: 0, rangeLength: 0, text: '', startLine: 0, startCharacter: 0, ...o });
 
 describe('EditorEventController', () => {
-  it('typing plays typing sound and spawns balloon at the change position', () => {
-    const { doc, played, typed } = setup();
+  it('typing plays the typing sound', () => {
+    const { doc, played } = setup();
     doc({ changes: [ch({ text: 'a', startLine: 2, startCharacter: 5 })] }, 'prev');
     assert.deepStrictEqual(played.map((p) => p.action), ['typing']);
-    assert.deepStrictEqual(typed, [{ char: 'a', line: 2, character: 5 }]);
   });
-  it('whitespace typing completes the word instead of ballooning', () => {
-    const { doc, completions, typed } = setup();
+  it('whitespace typing plays the typing sound too', () => {
+    const { doc, played } = setup();
     doc({ changes: [ch({ text: ' ' })] }, 'prev');
-    assert.strictEqual(completions(), 1);
-    assert.strictEqual(typed.length, 0);
+    assert.deepStrictEqual(played.map((p) => p.action), ['typing']);
   });
-  it('paste plays at rate 1.5 and completes word', () => {
-    const { doc, played, completions } = setup();
+  it('paste plays at rate 1.5', () => {
+    const { doc, played } = setup();
     doc({ changes: [ch({ text: 'hello world' })] }, '');
     assert.deepStrictEqual(played, [{ action: 'paste', rate: 1.5 }]);
-    assert.strictEqual(completions(), 1);
   });
-  it('undo/redo play (redo at 1.1) and complete word', () => {
-    const { doc, played, completions } = setup();
+  it('undo/redo play (redo at 1.1)', () => {
+    const { doc, played } = setup();
     doc({ reason: 1, changes: [ch({})] }, '');
     doc({ reason: 2, changes: [ch({})] }, '');
     assert.deepStrictEqual(played, [{ action: 'undo', rate: undefined }, { action: 'redo', rate: 1.1 }]);
-    assert.strictEqual(completions(), 2);
   });
-  it('deleting plays sound, animates removed text, completes word', () => {
-    const { doc, played, deletions, completions } = setup();
+  it('deleting plays sound and animates removed text', () => {
+    const { doc, played, deletions } = setup();
     doc({ changes: [ch({ rangeOffset: 2, rangeLength: 3 })] }, 'abcdef');
     assert.deepStrictEqual(played.map((p) => p.action), ['deleting']);
     assert.deepStrictEqual(deletions, ['cde']);
-    assert.strictEqual(completions(), 1);
   });
   it('indent animates lines and still ticks typing for the tab', () => {
     const { doc, played, indents } = setup();
@@ -105,13 +94,12 @@ describe('EditorEventController', () => {
     sel({ kind: undefined, activeLine: 5 });
     assert.strictEqual(played.length, 0);
   });
-  it('caret move plays caretMoving and completes word; deselect likewise', () => {
-    const { sel, played, completions } = setup();
+  it('caret move plays caretMoving; growing then clearing the selection plays select/deselect', () => {
+    const { sel, played } = setup();
     sel({ activeLine: 1 });                       // caret move
     sel({ length: 4, isEmpty: false, text: 'abcd' }); // grows selection (jump>1 kb => selectingAll)
     sel({ length: 0, isEmpty: true });            // deselect
     assert.deepStrictEqual(played.map((p) => p.action), ['caretMoving', 'selectingAll', 'deselecting']);
-    assert.strictEqual(completions(), 2);         // caretMoving + deselecting
   });
   it('save plays only for manual reason on the active document', () => {
     const { handlers, played } = setup();

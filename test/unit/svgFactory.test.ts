@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { buildBurstSvg, buildStandardDropSvg, buildBalloonSvg, escapeXml } from '../../src/anim/svgFactory';
+import { buildBurstSvg, buildStandardDropSvg, escapeXml } from '../../src/anim/svgFactory';
 import { BakedPath } from '../../src/anim/physics';
 
 const style = { fontFamily: 'Consolas', fontSize: 14, lineHeight: 21, color: '#d4d4d4', fontScale: 1 };
@@ -44,13 +44,6 @@ describe('svgFactory', () => {
     assert.ok(xml.includes('0.588'));
     assert.ok(xml.includes('abc'));
   });
-  it('balloon float loops (infinite) while drop ends fixed at 450ms', () => {
-    const float = buildBalloonSvg('q', style, 'float');
-    assert.ok(decode(float.dataUri).includes('infinite'));
-    const drop = buildBalloonSvg('q', style, 'drop');
-    assert.strictEqual(drop.durationMs, 450);
-    assert.ok(decode(drop.dataUri).includes('scale(1.3'));
-  });
   it('fontScale scales geometry', () => {
     const big = buildStandardDropSvg('a', { ...style, fontSize: 28, fontScale: 2 });
     const xml = decode(big.dataUri);
@@ -59,7 +52,6 @@ describe('svgFactory', () => {
   it('all builders center text (text-anchor middle)', () => {
     const burst = decode(buildBurstSvg([{ char: 'a', x: 0, y: 0, path: path([[0, 0, 0], [1, 10, 10]]) }], style).dataUri);
     const drop = decode(buildStandardDropSvg('abc', style).dataUri);
-    const balloon = decode(buildBalloonSvg('q', style, 'drop').dataUri);
-    for (const xml of [burst, drop, balloon]) assert.ok(xml.includes('text-anchor="middle"'), xml.slice(0, 200));
+    for (const xml of [burst, drop]) assert.ok(xml.includes('text-anchor="middle"'), xml.slice(0, 200));
   });
 });

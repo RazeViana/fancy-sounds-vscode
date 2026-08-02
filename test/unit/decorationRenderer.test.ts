@@ -51,21 +51,10 @@ describe('DecorationRenderer', () => {
     assert.strictEqual(r.liveCount, MAX_CONCURRENT_BURSTS);
     assert.deepStrictEqual(disposedIdx, [0, 1]);
   });
-  it('persistent handles swap and dispose', () => {
-    const { r, created, disposedIdx } = makeRenderer();
-    const h = r.showPersistent('e1', { line: 1, character: 2 }, { ...svg, durationMs: 0 }, metrics);
-    assert.strictEqual(created.length, 1);
-    h.swap({ ...svg, durationMs: 450 });
-    assert.strictEqual(created.length, 2);
-    assert.deepStrictEqual(disposedIdx, [0]);
-    h.dispose();
-    assert.deepStrictEqual(disposedIdx, [0, 1]);
-    assert.ok(h.disposed);
-  });
   it('disposeAll clears everything', () => {
     const { r, disposedIdx } = makeRenderer();
     r.showBurst('e1', { line: 0, character: 0 }, svg, metrics);
-    r.showPersistent('e1', { line: 0, character: 0 }, { ...svg, durationMs: 0 }, metrics);
+    r.showBurst('e1', { line: 0, character: 0 }, svg, metrics);
     r.disposeAll();
     assert.strictEqual(r.liveCount, 0);
     assert.strictEqual(disposedIdx.length, 2);

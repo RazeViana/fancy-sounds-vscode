@@ -15,7 +15,6 @@ export interface FancySettings {
     enabled: boolean;
     standardDelete: boolean;
     flyingDelete: boolean;
-    typingBalloon: boolean;
     showDeletedOnTabbing: boolean;
     maxDeletedCharacters: number;
     characterColor: string;
@@ -53,7 +52,6 @@ export function readSettingsFrom(get: ConfigGetter): FancySettings {
       enabled: get('animation.enabled', true),
       standardDelete: get('animation.standardDelete', true),
       flyingDelete: get('animation.flyingDelete', true),
-      typingBalloon: get('animation.typingBalloon', true),
       showDeletedOnTabbing: get('animation.showDeletedOnTabbing', true),
       maxDeletedCharacters: Math.max(0, Math.min(200, get('animation.maxDeletedCharacters', 25))),
       characterColor: get('animation.characterColor', ''),

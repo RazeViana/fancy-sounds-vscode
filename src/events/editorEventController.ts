@@ -25,18 +25,12 @@ export interface ControllerDeps {
     onDeletion(editorId: string, deletions: DeletionInfo[], metrics: EditorMetrics, color: string): void;
     onIndent(editorId: string, lines: string[], anchorLine: number, metrics: EditorMetrics, color: string): void;
   };
-  typingAnimator: {
-    onTyped(editorId: string, char: string, line: number, character: number, metrics: EditorMetrics, color: string): void;
-    completeWord(): void;
-  };
   getMetrics(): EditorMetrics;
   getCharColor(): string;
   log: Logger;
   nowMs?: () => number;
   rng?: () => number;
 }
-
-const WHITESPACE = new Set([' ', '\t', '\n', '\r']);
 
 export class EditorEventController {
   private selStates = new Map<string, SelPrevState>();
@@ -75,30 +69,19 @@ export class EditorEventController {
         return;
       case 'undo':
         this.deps.player.play('undo');
-        this.deps.typingAnimator.completeWord();
         break;
       case 'redo':
         this.deps.player.play('redo', { playbackRate: 1.1 });
-        this.deps.typingAnimator.completeWord();
         break;
       case 'paste':
         this.deps.player.play('paste', { playbackRate: 1.5 });
-        this.deps.typingAnimator.completeWord();
         break;
       case 'typing':
         this.deps.player.play('typing');
-        if (WHITESPACE.has(c.typedChar)) {
-          this.deps.typingAnimator.completeWord();
-        } else {
-          for (const change of c.changes) {
-            this.deps.typingAnimator.onTyped(e.editorId, c.typedChar, change.startLine, change.startCharacter, metrics, color);
-          }
-        }
         break;
       case 'deleting':
         this.deps.player.play('deleting');
         this.deps.deleteAnimator.onDeletion(e.editorId, c.deletions, metrics, color);
-        this.deps.typingAnimator.completeWord();
         break;
       case 'indent':
         // The tab keystroke still ticks like typing (Godot parity), plus the burst.
@@ -122,8 +105,5 @@ export class EditorEventController {
     this.selStates.set(e.uri, r.next);
     if (r.action === 'none') return;
     this.deps.player.play(r.action, r.playbackRate !== undefined ? { playbackRate: r.playbackRate } : undefined);
-    if (r.action === 'deselecting' || r.action === 'caretMoving') {
-      this.deps.typingAnimator.completeWord();
-    }
   }
 }

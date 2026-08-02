@@ -1,8 +1,8 @@
 {
   "name": "fancy-editor-sounds",
   "displayName": "Fancy Editor Sounds",
-  "description": "Typing sounds and delete animations — a port of the Godot Fancy Editor Sounds plugin. Standard and gravity delete animations, typing balloons, UI sounds, custom sounds.",
-  "version": "0.1.0",
+  "description": "Typing sounds and delete animations — a port of the Godot Fancy Editor Sounds plugin. Standard and gravity delete animations, UI sounds, custom sounds.",
+  "version": "0.1.1",
   "publisher": "Raze",
   "repository": {
     "type": "git",
@@ -210,7 +210,7 @@
         "fancyEditorSounds.animation.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Master switch for the on-screen delete and typing animations. Turn off to keep sounds only."
+          "description": "Master switch for the on-screen delete animations. Turn off to keep sounds only."
         },
         "fancyEditorSounds.animation.standardDelete": {
           "type": "boolean",
@@ -221,11 +221,6 @@
           "type": "boolean",
           "default": true,
           "description": "Deleted characters break off and fly away with gravity physics (they arc outward, fall, spin, and fade). Tune the motion with the gravity settings below."
-        },
-        "fancyEditorSounds.animation.typingBalloon": {
-          "type": "boolean",
-          "default": true,
-          "description": "Typed characters float up like balloons and drop with a little squish when you finish a word."
         },
         "fancyEditorSounds.animation.showDeletedOnTabbing": {
           "type": "boolean",
