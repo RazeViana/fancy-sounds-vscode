@@ -10,14 +10,13 @@ describe('settings', () => {
   it('reads defaults when nothing is set', () => {
     const s = readSettingsFrom(getterWith({}));
     assert.strictEqual(s.enabled, true);
-    assert.strictEqual(s.volume, 50);
+    assert.strictEqual(s.volume, 26);
     assert.strictEqual(s.interfaceVolume, 100);
-    assert.strictEqual(s.animation.standardDelete, false);
+    assert.strictEqual(s.animation.standardDelete, true);
     assert.strictEqual(s.animation.flyingDelete, true);
-    assert.strictEqual(s.animation.flyingStyle, 'zapToCaret');
     assert.strictEqual(s.animation.maxDeletedCharacters, 25);
-    assert.strictEqual(s.animation.zap.startingVelocity, 1000);
-    assert.strictEqual(s.animation.gravity.startForceXMin, -600);
+    assert.strictEqual(s.animation.gravity.gravity, 8);
+    assert.strictEqual(s.animation.gravity.startForceXMin, -300);
     assert.deepStrictEqual(s.customSounds, {});
   });
   it('clamps maxDeletedCharacters to 0..200', () => {

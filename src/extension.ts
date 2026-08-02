@@ -59,7 +59,6 @@ export function activate(context: vscode.ExtensionContext): void {
       type: 'init', sounds: assets,
       masterGain: engine.masterGainLinear(),
       muted: !settings.enabled,
-      volumePercent: settings.volume,
     });
   }
 
@@ -101,9 +100,6 @@ export function activate(context: vscode.ExtensionContext): void {
             }
           }
           break;
-        case 'setVolumeRequest':
-          void getConfig().update('volume', msg.percent, vscode.ConfigurationTarget.Global);
-          break;
         case 'toggleMuteRequest':
           void getConfig().update('enabled', !settings.enabled, vscode.ConfigurationTarget.Global);
           break;
@@ -119,7 +115,6 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // ---------- metrics / colors ----------
   function getMetrics(): EditorMetrics {
-    const editorCfg = vscode.workspace.getConfiguration('editor');
     const tabSizeRaw = vscode.window.activeTextEditor?.options.tabSize;
     const tabSize = typeof tabSizeRaw === 'number' ? tabSizeRaw : 4;
     return computeMetrics(
@@ -164,10 +159,7 @@ export function activate(context: vscode.ExtensionContext): void {
     lineHeight: metrics.lineHeight, color, fontScale: metrics.fontScale,
   });
 
-  const deleteAnimator = new DeleteAnimator({
-    renderer,
-    playZapReached: (rate) => engine.play('zapReached', { playbackRate: rate }),
-  });
+  const deleteAnimator = new DeleteAnimator({ renderer });
   const typingAnimator = new TypingAnimator({
     showPersistent: (editorId, anchor: AnchorPos, phase, char, metrics, color) => {
       const svg: BuiltSvg = buildBalloonSvg(char, styleFor(metrics, color), phase);

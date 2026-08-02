@@ -24,7 +24,6 @@ export interface ControllerDeps {
   deleteAnimator: {
     onDeletion(editorId: string, deletions: DeletionInfo[], metrics: EditorMetrics, color: string): void;
     onIndent(editorId: string, lines: string[], anchorLine: number, metrics: EditorMetrics, color: string): void;
-    noteAction(action: ActionId | 'none'): void;
   };
   typingAnimator: {
     onTyped(editorId: string, char: string, line: number, character: number, metrics: EditorMetrics, color: string): void;
@@ -107,9 +106,6 @@ export class EditorEventController {
         this.deps.deleteAnimator.onIndent(e.editorId, c.lines, c.anchorLine, metrics, color);
         break;
     }
-    const noteKind: ActionId | 'none' =
-      c.kind === 'indent' ? 'typing' : (c.kind as ActionId);
-    this.deps.deleteAnimator.noteAction(noteKind);
   }
 
   private onSelectionChange(e: {
@@ -129,6 +125,5 @@ export class EditorEventController {
     if (r.action === 'deselecting' || r.action === 'caretMoving') {
       this.deps.typingAnimator.completeWord();
     }
-    this.deps.deleteAnimator.noteAction(r.action);
   }
 }

@@ -11,7 +11,7 @@ function makeEngine(rngValues: number[] = [0]) {
   engine.setSink({ post: (m) => posted.push(m) });
   engine.markReady();
   engine.updateSettings(readSettingsFrom(<T,>(_k: string, d: T) => d));
-  engine.setMapping({ typing: ['d:typing#0', 'd:typing#1', 'd:typing#2', 'd:typing#3'], paste: ['d:paste#0'], uiTabSwitch: ['d:uiTabSwitch#0'], zapReached: ['d:zapReached#0'] });
+  engine.setMapping({ typing: ['d:typing#0', 'd:typing#1', 'd:typing#2', 'd:typing#3'], paste: ['d:paste#0'], uiTabSwitch: ['d:uiTabSwitch#0'], selecting: ['d:selecting#0'] });
   posted.length = 0; // drop messages emitted during setup
   return { engine, posted };
 }
@@ -43,9 +43,9 @@ describe('AudioEngine', () => {
     engine.play('typing');
     assert.strictEqual((posted[0] as { id: string }).id, 'd:typing#3');
   });
-  it('zapReached is sent with retrigger:false', () => {
+  it('no-retrigger actions (selecting) are sent with retrigger:false', () => {
     const { engine, posted } = makeEngine();
-    engine.play('zapReached');
+    engine.play('selecting');
     assert.strictEqual((posted[0] as { retrigger: boolean }).retrigger, false);
   });
   it('disabled action / master off / no sink / not ready => no post', () => {

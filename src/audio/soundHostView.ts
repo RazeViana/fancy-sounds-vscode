@@ -12,14 +12,14 @@ export function buildAudioHostHtml(scriptUri: string, nonce: string, cspSource: 
 <style>
   body { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 12px; }
   button { background: none; border: none; cursor: pointer; font-size: 16px; }
-  input[type=range] { flex: 1; min-width: 60px; }
   #status { opacity: 0.7; white-space: nowrap; }
+  #hint { opacity: 0.5; white-space: nowrap; }
 </style>
 </head>
 <body>
   <button id="mute" title="Toggle mute">🔊</button>
-  <input id="volume" type="range" min="0" max="100" step="1" title="Master volume">
   <span id="status">starting…</span>
+  <span id="hint">· volume in Settings (fancyEditorSounds.volume)</span>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

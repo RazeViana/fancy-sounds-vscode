@@ -7,8 +7,8 @@ describe('audio host HTML', () => {
     assert.ok(html.includes(`script-src 'nonce-NONCE123'`));
     assert.ok(html.includes('vscode-resource://x/audioHost.js'));
     assert.ok(html.includes('id="mute"'));
-    assert.ok(html.includes('id="volume"'));
     assert.ok(html.includes('id="status"'));
-    assert.ok(!html.includes('<!DOCTYPE') === false); // doctype present
+    assert.ok(!html.includes('id="volume"'), 'volume slider should be removed (settings-only)');
+    assert.ok(html.includes('<!DOCTYPE')); // doctype present
   });
 });

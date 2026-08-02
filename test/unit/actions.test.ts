@@ -2,8 +2,8 @@ import * as assert from 'assert';
 import { ALL_ACTIONS, SOUND_TABLE, BUILTIN_SOUND_FILES, NO_RETRIGGER } from '../../src/actions';
 
 describe('SOUND_TABLE (ported defaults)', () => {
-  it('has all 23 actions', () => {
-    assert.strictEqual(ALL_ACTIONS.length, 23);
+  it('has all 22 actions', () => {
+    assert.strictEqual(ALL_ACTIONS.length, 22);
   });
   it('every action has files that exist in BUILTIN_SOUND_FILES', () => {
     for (const a of ALL_ACTIONS) {
@@ -20,7 +20,6 @@ describe('SOUND_TABLE (ported defaults)', () => {
     assert.deepStrictEqual(SOUND_TABLE.save.files, ['date-impact.wav']);
     assert.strictEqual(SOUND_TABLE.selectingAll.files[0], 'select-word.wav');
     assert.strictEqual(SOUND_TABLE.selectingWord.files[0], 'select-all.wav');
-    assert.strictEqual(SOUND_TABLE.zapReached.volumeMultiplier, 0.3);
     assert.strictEqual(SOUND_TABLE.uiScrollTick.category, 'interface');
     assert.strictEqual(SOUND_TABLE.uiScrollTick.toggleKey, 'scrollTick');
     assert.strictEqual(SOUND_TABLE.deleting.volumeMultiplier, 0.85);
@@ -29,6 +28,6 @@ describe('SOUND_TABLE (ported defaults)', () => {
     assert.strictEqual(BUILTIN_SOUND_FILES.length, 30);
   });
   it('no-retrigger set', () => {
-    assert.deepStrictEqual([...NO_RETRIGGER].sort(), ['selecting', 'uiScrollTick', 'zapReached']);
+    assert.deepStrictEqual([...NO_RETRIGGER].sort(), ['selecting', 'uiScrollTick']);
   });
 });

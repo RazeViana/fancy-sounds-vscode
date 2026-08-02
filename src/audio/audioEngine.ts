@@ -41,7 +41,7 @@ export class AudioEngine {
   updateSettings(s: FancySettings): void {
     this.settings = s;
     if (!this.sink) return;
-    this.sink.post({ type: 'setMasterGain', gain: dbToLinear(baseVolumeDb(s.volume)), volumePercent: s.volume });
+    this.sink.post({ type: 'setMasterGain', gain: dbToLinear(baseVolumeDb(s.volume)) });
     this.sink.post({ type: 'setMuted', muted: !s.enabled });
   }
 

@@ -1,7 +1,6 @@
 export type ActionId =
   | 'typing' | 'deleting' | 'selecting' | 'selectingWord' | 'selectingAll'
   | 'deselecting' | 'caretMoving' | 'undo' | 'redo' | 'copy' | 'paste' | 'save'
-  | 'zapReached'
   | 'uiTabSwitch' | 'uiToggleOn' | 'uiToggleOff' | 'uiBreakpointOn' | 'uiBreakpointOff' | 'uiDebugStart' | 'uiDebugStop'
   | 'uiTaskSuccess' | 'uiTaskFail' | 'uiScrollTick';
 
@@ -27,7 +26,6 @@ export const SOUND_TABLE: Record<ActionId, SoundDef> = {
   copy:          { files: ['check-on.wav'], volumeMultiplier: 0.4, category: 'codeEditor', toggleKey: 'copy' },
   paste:         { files: ['badge-dink-max.wav'], volumeMultiplier: 0.2, category: 'codeEditor', toggleKey: 'paste' },
   save:          { files: ['date-impact.wav'], volumeMultiplier: 0.18, category: 'codeEditor', toggleKey: 'save' },
-  zapReached:    { files: ['select-char.wav'], volumeMultiplier: 0.3, category: 'codeEditor', toggleKey: 'zapReached' },
   uiTabSwitch:       { files: ['notch-tick.wav'], volumeMultiplier: 0.3, category: 'interface', toggleKey: 'tabSwitch' },
   uiToggleOn:        { files: ['check-on.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'terminalToggle' },
   uiToggleOff:       { files: ['check-off.wav'], volumeMultiplier: 0.5, category: 'interface', toggleKey: 'terminalToggle' },
@@ -43,7 +41,7 @@ export const SOUND_TABLE: Record<ActionId, SoundDef> = {
 export const ALL_ACTIONS = Object.keys(SOUND_TABLE) as ActionId[];
 
 // Ported "should_overwrite_playing = false" behaviors.
-export const NO_RETRIGGER: Set<ActionId> = new Set(['selecting', 'zapReached', 'uiScrollTick']);
+export const NO_RETRIGGER: Set<ActionId> = new Set(['selecting', 'uiScrollTick']);
 
 export const BUILTIN_SOUND_FILES: string[] = [
   'badge-dink-max.wav', 'button-hover.wav', 'button-sidebar-hover-megashort.wav',

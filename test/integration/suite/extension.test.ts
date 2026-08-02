@@ -15,8 +15,9 @@ describe('fancy-editor-sounds integration', () => {
   });
   it('reads default configuration', () => {
     const cfg = vscode.workspace.getConfiguration('fancyEditorSounds');
-    assert.strictEqual(cfg.get('volume'), 50);
-    assert.strictEqual(cfg.get('animation.flyingStyle'), 'zapToCaret');
+    assert.strictEqual(cfg.get('volume'), 26);
+    assert.strictEqual(cfg.get('animation.standardDelete'), true);
+    assert.strictEqual(cfg.get('animation.gravity.gravity'), 8);
   });
   it('survives typing and deleting in a real document', async () => {
     const doc = await vscode.workspace.openTextDocument({ content: 'hello world\nsecond line\n', language: 'plaintext' });

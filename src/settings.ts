@@ -15,12 +15,10 @@ export interface FancySettings {
     enabled: boolean;
     standardDelete: boolean;
     flyingDelete: boolean;
-    flyingStyle: 'zapToCaret' | 'gravity';
     typingBalloon: boolean;
     showDeletedOnTabbing: boolean;
     maxDeletedCharacters: number;
     characterColor: string;
-    zap: { startingVelocity: number; steeringForce: number };
     gravity: {
       gravity: number; startForceMultiplier: number;
       startForceXMin: number; startForceXMax: number;
@@ -32,7 +30,7 @@ export interface FancySettings {
 }
 
 const CODE_TOGGLES = ['typing', 'deleting', 'selecting', 'selectingWord', 'selectingAll',
-  'deselecting', 'caretMoving', 'undo', 'redo', 'copy', 'paste', 'save', 'zapReached'];
+  'deselecting', 'caretMoving', 'undo', 'redo', 'copy', 'paste', 'save'];
 const UI_TOGGLES = ['tabSwitch', 'terminalToggle', 'debugSession', 'taskResult',
   'breakpointToggle', 'scrollTick'];
 
@@ -44,7 +42,7 @@ export function readSettingsFrom(get: ConfigGetter): FancySettings {
 
   return {
     enabled: get('enabled', true),
-    volume: get('volume', 50),
+    volume: get('volume', 26),
     codeEditorEnabled: get('codeEditor.enabled', true),
     interceptCopy: get('codeEditor.interceptCopyKeybinding', true),
     codeEditorSounds,
@@ -53,21 +51,16 @@ export function readSettingsFrom(get: ConfigGetter): FancySettings {
     interfaceSounds,
     animation: {
       enabled: get('animation.enabled', true),
-      standardDelete: get('animation.standardDelete', false),
+      standardDelete: get('animation.standardDelete', true),
       flyingDelete: get('animation.flyingDelete', true),
-      flyingStyle: get<'zapToCaret' | 'gravity'>('animation.flyingStyle', 'zapToCaret'),
       typingBalloon: get('animation.typingBalloon', true),
       showDeletedOnTabbing: get('animation.showDeletedOnTabbing', true),
       maxDeletedCharacters: Math.max(0, Math.min(200, get('animation.maxDeletedCharacters', 25))),
       characterColor: get('animation.characterColor', ''),
-      zap: {
-        startingVelocity: get('animation.zap.startingVelocity', 1000),
-        steeringForce: get('animation.zap.steeringForce', 5000),
-      },
       gravity: {
-        gravity: get('animation.gravity.gravity', 10),
+        gravity: get('animation.gravity.gravity', 8),
         startForceMultiplier: get('animation.gravity.startForceMultiplier', 1),
-        startForceXMin: get('animation.gravity.startForceXMin', -600),
+        startForceXMin: get('animation.gravity.startForceXMin', -300),
         startForceXMax: get('animation.gravity.startForceXMax', 100),
         startForceYMin: get('animation.gravity.startForceYMin', -500),
         startForceYMax: get('animation.gravity.startForceYMax', -200),

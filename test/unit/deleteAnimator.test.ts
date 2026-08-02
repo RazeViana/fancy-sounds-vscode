@@ -10,17 +10,12 @@ const settings = (over: Record<string, unknown> = {}): FancySettings =>
 
 function makeAnimator(over: Record<string, unknown> = {}) {
   const bursts: Array<{ editorId: string; anchor: { line: number; character: number } }> = [];
-  const zaps: number[] = [];
-  const timers: Array<{ cb: () => void; ms: number }> = [];
   const a = new DeleteAnimator({
     renderer: { showBurst: (editorId, anchor) => bursts.push({ editorId, anchor }) },
-    playZapReached: (rate) => zaps.push(rate),
     rng: () => 0.5,
-    setTimeoutFn: (cb, ms) => { timers.push({ cb, ms }); return timers.length - 1; },
-    clearTimeoutFn: () => {},
   });
   a.updateSettings(settings(over));
-  return { a, bursts, zaps, timers };
+  return { a, bursts };
 }
 
 describe('DeleteAnimator.buildSprites (ported calculate_char_positions)', () => {
@@ -51,8 +46,8 @@ describe('DeleteAnimator.buildSprites (ported calculate_char_positions)', () => 
 });
 
 describe('DeleteAnimator bursts', () => {
-  it('flying delete (default settings) spawns one burst at deletion start', () => {
-    const { a, bursts } = makeAnimator();
+  it('flying delete only (standard off) spawns one burst at deletion start', () => {
+    const { a, bursts } = makeAnimator({ 'animation.standardDelete': false });
     a.onDeletion('e1', [{ removedText: 'abc', startLine: 2, startCharacter: 4, insertedText: '' }], metrics, '#fff');
     assert.strictEqual(bursts.length, 1);
     assert.deepStrictEqual(bursts[0].anchor, { line: 2, character: 4 });
@@ -64,8 +59,8 @@ describe('DeleteAnimator bursts', () => {
     a.onDeletion('e1', [{ removedText: 'a\nb', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
     assert.strictEqual(bursts.length, 1); // unchanged
   });
-  it('both styles on spawn two bursts (Godot parity)', () => {
-    const { a, bursts } = makeAnimator({ 'animation.standardDelete': true });
+  it('both standard + flying on spawn two bursts (default settings)', () => {
+    const { a, bursts } = makeAnimator();
     a.onDeletion('e1', [{ removedText: 'x', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
     assert.strictEqual(bursts.length, 2);
   });
@@ -74,27 +69,10 @@ describe('DeleteAnimator bursts', () => {
     a.onDeletion('e1', [{ removedText: 'x', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
     assert.strictEqual(bursts.length, 0);
   });
-  it('zap schedules arrival sounds with rising accumulator pitch; noteAction resets', () => {
-    const { a, zaps, timers } = makeAnimator();
-    a.onDeletion('e1', [{ removedText: 'ab', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
-    assert.ok(timers.length >= 2, `expected arrival timers, got ${timers.length}`);
-    timers.forEach((t) => t.cb());
-    assert.strictEqual(zaps.length, 2);
-    // rng 0.5 -> base 0.875+0.15*0.5 = 0.95; n=0 then n=1
-    assert.ok(Math.abs(zaps[0] - 0.95 * Math.min(2, 1 + 0 / 200)) < 1e-9);
-    assert.ok(Math.abs(zaps[1] - 0.95 * Math.min(2, 1 + 1 / 200)) < 1e-9);
-    a.noteAction('typing');           // resets accumulator
-    a.onDeletion('e1', [{ removedText: 'c', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
-    timers.slice(2).forEach((t) => t.cb());
-    assert.ok(Math.abs(zaps[2] - 0.95 * (1 + 0 / 200)) < 1e-9);
-  });
-  it('noteAction keeps accumulator for selecting/deselecting/deleting/none', () => {
-    const { a, zaps, timers } = makeAnimator();
-    a.onDeletion('e1', [{ removedText: 'a', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
-    a.noteAction('deleting'); a.noteAction('selecting'); a.noteAction('none');
-    a.onDeletion('e1', [{ removedText: 'b', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
-    timers.forEach((t) => t.cb());
-    assert.ok(zaps[1] > zaps[0]); // accumulator kept growing
+  it('flyingDelete=false with standard off produces no bursts', () => {
+    const { a, bursts } = makeAnimator({ 'animation.flyingDelete': false, 'animation.standardDelete': false });
+    a.onDeletion('e1', [{ removedText: 'abc', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
+    assert.strictEqual(bursts.length, 0);
   });
   it('onIndent spawns flying burst of line texts at column 0; disabled by showDeletedOnTabbing=false', () => {
     const { a, bursts } = makeAnimator();
@@ -104,10 +82,5 @@ describe('DeleteAnimator bursts', () => {
     const off = makeAnimator({ 'animation.showDeletedOnTabbing': false });
     off.a.onIndent('e1', ['x'], 0, metrics, '#fff');
     assert.strictEqual(off.bursts.length, 0);
-  });
-  it('gravity style suppresses arrival sounds', () => {
-    const { a, timers } = makeAnimator({ 'animation.flyingStyle': 'gravity' });
-    a.onDeletion('e1', [{ removedText: 'ab', startLine: 0, startCharacter: 0, insertedText: '' }], metrics, '#fff');
-    assert.strictEqual(timers.length, 0);
   });
 });

@@ -18,7 +18,6 @@ function setup() {
   const played: Array<{ action: ActionId; rate?: number }> = [];
   const deletions: string[] = [];
   const indents: string[][] = [];
-  const noted: string[] = [];
   const typed: Array<{ char: string; line: number; character: number }> = [];
   let completions = 0;
   let now = 100_000;
@@ -27,7 +26,6 @@ function setup() {
     deleteAnimator: {
       onDeletion: (_e, ds) => deletions.push(ds.map((d) => d.removedText).join('|')),
       onIndent: (_e, lines) => indents.push(lines),
-      noteAction: (a) => noted.push(a),
     },
     typingAnimator: {
       onTyped: (_e, char, line, character) => typed.push({ char, line, character }),
@@ -49,7 +47,7 @@ function setup() {
       uri: 'file:///a.ts', kind: 1, length: 0, isEmpty: true, activeLine: 0,
       activeCharacter: 0, text: '', docLength: 100, editorId: 'e1', ...over,
     });
-  return { handlers, played, deletions, indents, noted, typed, completions: () => completions, controller, doc, sel, advance: (ms: number) => { now += ms; } };
+  return { handlers, played, deletions, indents, typed, completions: () => completions, controller, doc, sel, advance: (ms: number) => { now += ms; } };
 }
 
 const ch = (o: Partial<{ rangeOffset: number; rangeLength: number; text: string; startLine: number; startCharacter: number }>) =>
@@ -101,12 +99,6 @@ describe('EditorEventController', () => {
     const { doc, played } = setup();
     doc({ changes: [ch({ text: 'a' })] }, '', { isActiveEditor: false });
     assert.strictEqual(played.length, 0);
-  });
-  it('noteAction is called with the classified kind for accumulator reset', () => {
-    const { doc, noted } = setup();
-    doc({ changes: [ch({ text: 'a' })] }, '');
-    doc({ changes: [ch({ rangeLength: 1 })] }, 'a');
-    assert.deepStrictEqual(noted, ['typing', 'deleting']);
   });
   it('selection: kind undefined is skipped entirely', () => {
     const { sel, played } = setup();

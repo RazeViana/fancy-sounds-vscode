@@ -89,7 +89,6 @@
         pendingMasterGain = msg.masterGain;
         if (masterGain) masterGain.gain.value = msg.masterGain;
         muted = msg.muted;
-        /** @type {HTMLInputElement} */ ($('volume')).value = String(msg.volumePercent);
         for (const a of msg.sounds) decodeAsset(a);
         break;
       case 'upsertSounds':
@@ -99,7 +98,6 @@
       case 'setMasterGain':
         pendingMasterGain = msg.gain;
         if (masterGain) masterGain.gain.value = msg.gain;
-        /** @type {HTMLInputElement} */ ($('volume')).value = String(msg.volumePercent);
         break;
       case 'setMuted': muted = msg.muted; updateStatus(); break;
     }
@@ -107,8 +105,6 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     $('mute').addEventListener('click', () => post({ type: 'toggleMuteRequest' }));
-    $('volume').addEventListener('input', (e) =>
-      post({ type: 'setVolumeRequest', percent: Number(/** @type {HTMLInputElement} */ (e.target).value) }));
     updateStatus();
     post({ type: 'ready' });
   });
