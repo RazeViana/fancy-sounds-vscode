@@ -6,6 +6,7 @@
   let ctx = null;
   /** @type {GainNode | null} */
   let masterGain = null;
+  const assets = new Map();       // id -> base64 audio data
   const buffers = new Map();      // id -> AudioBuffer
   const playingUntil = new Map(); // id -> ms timestamp
   let muted = false;
@@ -14,7 +15,7 @@
 
   const post = (msg) => vscode.postMessage(msg);
 
-  function ensureCtx() {
+  async function ensureCtx() {
     if (ctxFailed) return false;
     if (!ctx) {
       try {
@@ -29,8 +30,13 @@
         return false;
       }
     }
-    if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); }
-    return true;
+    if (ctx.state === 'suspended') {
+      try { await ctx.resume(); } catch (e) {
+        post({ type: 'log', level: 'warn', message: 'AudioContext resume failed: ' + String(e) });
+        return false;
+      }
+    }
+    return ctx.state === 'running';
   }
 
   function base64ToArrayBuffer(b64) {
@@ -41,7 +47,7 @@
   }
 
   async function decodeAsset(asset) {
-    if (!ensureCtx()) {
+    if (!await ensureCtx()) {
       post({ type: 'decodeResult', id: asset.id, ok: false, error: 'no AudioContext' });
       return;
     }
@@ -55,9 +61,14 @@
     updateStatus();
   }
 
-  function play(msg) {
+  async function play(msg) {
     if (muted) return;
-    if (!ensureCtx()) return;
+    if (!await ensureCtx()) return;
+    if (!buffers.has(msg.id)) {
+      const base64 = assets.get(msg.id);
+      if (!base64) return;
+      await decodeAsset({ id: msg.id, base64 });
+    }
     const buf = buffers.get(msg.id);
     if (!buf || !ctx || !masterGain) return;
     const now = performance.now();
@@ -76,7 +87,7 @@
 
   const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
   function updateStatus() {
-    $('status').textContent = muted ? 'muted' : `${buffers.size} sounds ready`;
+    $('status').textContent = muted ? 'muted' : `${assets.size} sounds ready`;
     $('mute').textContent = muted ? '🔇' : '🔊';
   }
 
@@ -84,17 +95,23 @@
     const msg = e.data;
     switch (msg.type) {
       case 'init':
+        assets.clear();
         buffers.clear();
         playingUntil.clear();
         pendingMasterGain = msg.masterGain;
         if (masterGain) masterGain.gain.value = msg.masterGain;
         muted = msg.muted;
-        for (const a of msg.sounds) decodeAsset(a);
+        for (const a of msg.sounds) assets.set(a.id, a.base64);
+        updateStatus();
         break;
       case 'upsertSounds':
-        for (const a of msg.sounds) decodeAsset(a);
+        for (const a of msg.sounds) {
+          assets.set(a.id, a.base64);
+          buffers.delete(a.id);
+        }
+        updateStatus();
         break;
-      case 'play': play(msg); break;
+      case 'play': void play(msg); break;
       case 'setMasterGain':
         pendingMasterGain = msg.gain;
         if (masterGain) masterGain.gain.value = msg.gain;
