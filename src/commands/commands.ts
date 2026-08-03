@@ -1,5 +1,5 @@
 import { ALL_ACTIONS, SOUND_TABLE, BUILTIN_SOUND_FILES, ActionId } from '../actions';
-import { SoundAsset } from '../audio/messages';
+import { LoadedSoundAsset } from '../audio/soundBank';
 
 export interface QuickPickItemLite { label: string; description?: string; value: string }
 
@@ -8,8 +8,8 @@ export interface CommandsDeps {
     play(action: ActionId, opts?: { playbackRate?: number }): void;
     playRaw(id: string, gain: number, rate: number): void;
   };
-  bank: { loadPreviewAsset(fileNameOrPath: string): Promise<SoundAsset | undefined> };
-  upsertAssets(assets: SoundAsset[]): void;
+  bank: { loadPreviewAsset(fileNameOrPath: string): Promise<LoadedSoundAsset | undefined> };
+  upsertAssets(assets: LoadedSoundAsset[]): void;
   showQuickPick(items: QuickPickItemLite[], placeholder: string,
     onDidChangeActive?: (item: QuickPickItemLite) => void): Promise<QuickPickItemLite | undefined>;
   showOpenDialog(): Promise<string | undefined>;

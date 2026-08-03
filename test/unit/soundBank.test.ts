@@ -31,11 +31,15 @@ describe('SoundBank', () => {
     const ids = r.assets.map((a) => a.id);
     assert.ok(ids.includes('d:undo#0') && ids.includes('d:redo#0'));
     for (const a of r.assets) assert.ok(a.base64.length > 0);
+    assert.strictEqual(
+      r.assets.find((a) => a.id === 'd:typing#0')?.path,
+      path.join(soundsDir, 'key-press-1.mp3'));
   });
   it('custom absolute path override produces c: ids', async () => {
     const bank = makeBank();
     const r = await bank.buildAssets(settingsWith({ deleting: fixture }));
     assert.deepStrictEqual(r.mapping.deleting, ['c:deleting#0']);
+    assert.strictEqual(r.assets.find((a) => a.id === 'c:deleting#0')?.path, fixture);
   });
   it('builtin: override resolves into media/sounds', async () => {
     const bank = makeBank();
@@ -61,8 +65,10 @@ describe('SoundBank', () => {
     const bank = makeBank();
     const a = await bank.loadPreviewAsset('notch-tick.wav');
     assert.strictEqual(a?.id, 'p:notch-tick.wav');
+    assert.strictEqual(a?.path, path.join(soundsDir, 'notch-tick.wav'));
     const b = await bank.loadPreviewAsset(fixture);
     assert.strictEqual(b?.id, 'p:tiny.wav');
+    assert.strictEqual(b?.path, fixture);
   });
   it('custom file over 5 MB warns and falls back to default', async () => {
     const warns: string[] = [];

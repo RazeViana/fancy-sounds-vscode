@@ -4,9 +4,11 @@ import * as path from 'path';
 import { ActionId } from './actions';
 import { readSettingsFrom, FancySettings } from './settings';
 import { AudioEngine } from './audio/audioEngine';
+import { AudioBackendCoordinator } from './audio/audioBackend';
 import { SoundBank } from './audio/soundBank';
 import { SoundHostViewProvider } from './audio/soundHostView';
 import { WebviewToHostMessage } from './audio/messages';
+import { WindowsAudioHost } from './audio/windowsAudioHost';
 import { EditorEventController } from './events/editorEventController';
 import { InterfaceEventListener } from './events/interfaceEvents';
 import { computeMetrics, EditorMetrics } from './anim/metrics';
@@ -40,6 +42,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // ---------- audio ----------
   const engine = new AudioEngine();
+  engine.updateSettings(settings);
+  const backend = new AudioBackendCoordinator(engine, process.platform);
   const bank = new SoundBank({
     soundsDir: path.join(context.extensionPath, 'media', 'sounds'),
     readFile: async (p) => new Uint8Array(await fs.readFile(p)),
@@ -48,13 +52,15 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   const warnedDecodes = new Set<string>();
   let currentMapping: Partial<Record<ActionId, string[]>> = {};
+  let nativeHost: WindowsAudioHost | undefined;
 
   async function pushAllAssets(): Promise<void> {
     const { assets, mapping } = await bank.buildAssets(settings);
     currentMapping = mapping;
     engine.setMapping(currentMapping);
+    nativeHost?.setAssets(assets);
     provider.post({
-      type: 'init', sounds: assets,
+      type: 'init', sounds: assets.map(({ id, base64 }) => ({ id, base64 })),
       masterGain: engine.masterGainLinear(),
       muted: !settings.enabled,
     });
@@ -63,13 +69,11 @@ export function activate(context: vscode.ExtensionContext): void {
   const provider = new SoundHostViewProvider({
     extensionUri: context.extensionUri,
     log,
-    onDisposed: () => engine.setSink(undefined),
+    onDisposed: () => backend.webviewDisposed(),
     onMessage: (msg: WebviewToHostMessage) => {
       switch (msg.type) {
         case 'ready':
-          engine.setSink({ post: (m) => provider.post(m) });
-          engine.updateSettings(settings);
-          engine.markReady();
+          backend.webviewReady({ post: (m) => provider.post(m) });
           void pushAllAssets();
           break;
         case 'decodeResult':
@@ -84,7 +88,11 @@ export function activate(context: vscode.ExtensionContext): void {
                 try {
                   const { assets, ids } = await bank.buildDefaultAssetsFor(action);
                   if (ids.length) {
-                    provider.post({ type: 'upsertSounds', sounds: assets });
+                    provider.post({
+                      type: 'upsertSounds',
+                      sounds: assets.map(({ id, base64 }) => ({ id, base64 })),
+                    });
+                    nativeHost?.upsertAssets(assets);
                     currentMapping[action] = ids;
                     engine.setMapping(currentMapping);
                   }
@@ -110,6 +118,27 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(SoundHostViewProvider.viewId, provider,
       { webviewOptions: { retainContextWhenHidden: true } }));
+
+  if (process.platform === 'win32') {
+    const host = new WindowsAudioHost(
+      path.join(context.extensionPath, 'media', 'native', 'windowsAudioHost.ps1'),
+      log,
+      (error) => {
+        log.error(`Windows native audio host stopped: ${error.message}`);
+        backend.nativeFailed();
+      },
+    );
+    nativeHost = host;
+    context.subscriptions.push({ dispose: () => host.dispose() });
+    void host.start().then(() => {
+      backend.nativeReady(host);
+      log.info('Windows native audio host ready');
+      return pushAllAssets();
+    }).catch((error) => {
+      log.warn(`Windows native audio unavailable; using webview fallback: ${String(error)}`);
+      backend.nativeFailed();
+    });
+  }
 
   // ---------- metrics / colors ----------
   function getMetrics(): EditorMetrics {
@@ -278,7 +307,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const handlers = registerCommandHandlers({
     engine,
     bank,
-    upsertAssets: (assets) => provider.post({ type: 'upsertSounds', sounds: assets }),
+    upsertAssets: (assets) => {
+      provider.post({
+        type: 'upsertSounds',
+        sounds: assets.map(({ id, base64 }) => ({ id, base64 })),
+      });
+      nativeHost?.upsertAssets(assets);
+    },
     showQuickPick: (items, placeholder, onDidChangeActive) => new Promise((resolve) => {
       const qp = vscode.window.createQuickPick();
       qp.items = items.map((i) => ({ label: i.label, description: i.description }));
@@ -342,7 +377,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // ---------- audio host auto-reveal ----------
   setTimeout(() => {
-    if (provider.resolved || !settings.audioHostAutoReveal) return;
+    if (provider.resolved || backend.nativeActive || !settings.audioHostAutoReveal) return;
     log.info('auto-revealing audio host view');
     void vscode.commands.executeCommand('fancyEditorSounds.audioHost.focus').then(() =>
       setTimeout(() => void vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'), 600));

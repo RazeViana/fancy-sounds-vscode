@@ -3,6 +3,8 @@ import { FancySettings } from '../settings';
 import { SoundAsset } from './messages';
 import { Logger } from '../log';
 
+export interface LoadedSoundAsset extends SoundAsset { path: string }
+
 export interface BankDeps {
   soundsDir: string;
   readFile(absPath: string): Promise<Uint8Array>;
@@ -10,7 +12,7 @@ export interface BankDeps {
   log: Logger;
 }
 
-export interface BankResult { assets: SoundAsset[]; mapping: Partial<Record<ActionId, string[]>> }
+export interface BankResult { assets: LoadedSoundAsset[]; mapping: Partial<Record<ActionId, string[]>> }
 
 const MAX_CUSTOM_BYTES = 5 * 1024 * 1024;
 
@@ -62,7 +64,7 @@ export class SoundBank {
   }
 
   async buildAssets(s: FancySettings): Promise<BankResult> {
-    const assets: SoundAsset[] = [];
+    const assets: LoadedSoundAsset[] = [];
     const mapping: Partial<Record<ActionId, string[]>> = {};
 
     for (const action of ALL_ACTIONS) {
@@ -73,10 +75,11 @@ export class SoundBank {
       if (specs && specs.length > 0) {
         const ids: string[] = [];
         for (let i = 0; i < specs.length; i++) {
-          const b64 = await this.readBase64(this.resolvePath(specs[i]), true);
+          const resolvedPath = this.resolvePath(specs[i]);
+          const b64 = await this.readBase64(resolvedPath, true);
           if (b64 !== undefined) {
             const id = `c:${action}#${ids.length}`;
-            assets.push({ id, base64: b64 });
+            assets.push({ id, base64: b64, path: resolvedPath });
             ids.push(id);
           }
         }
@@ -90,10 +93,11 @@ export class SoundBank {
       const ids: string[] = [];
       const files = SOUND_TABLE[action].files;
       for (let i = 0; i < files.length; i++) {
-        const b64 = await this.readBase64(joinPath(this.deps.soundsDir, files[i]), false);
+        const resolvedPath = joinPath(this.deps.soundsDir, files[i]);
+        const b64 = await this.readBase64(resolvedPath, false);
         if (b64 !== undefined) {
           const id = `d:${action}#${i}`;
-          assets.push({ id, base64: b64 });
+          assets.push({ id, base64: b64, path: resolvedPath });
           ids.push(id);
         }
       }
@@ -102,26 +106,27 @@ export class SoundBank {
     return { assets, mapping };
   }
 
-  async buildDefaultAssetsFor(action: ActionId): Promise<{ assets: SoundAsset[]; ids: string[] }> {
-    const assets: SoundAsset[] = [];
+  async buildDefaultAssetsFor(action: ActionId): Promise<{ assets: LoadedSoundAsset[]; ids: string[] }> {
+    const assets: LoadedSoundAsset[] = [];
     const ids: string[] = [];
     const files = SOUND_TABLE[action].files;
     for (let i = 0; i < files.length; i++) {
-      const b64 = await this.readBase64(joinPath(this.deps.soundsDir, files[i]), false);
+      const resolvedPath = joinPath(this.deps.soundsDir, files[i]);
+      const b64 = await this.readBase64(resolvedPath, false);
       if (b64 !== undefined) {
         const id = `d:${action}#${i}`;
-        assets.push({ id, base64: b64 });
+        assets.push({ id, base64: b64, path: resolvedPath });
         ids.push(id);
       }
     }
     return { assets, ids };
   }
 
-  async loadPreviewAsset(fileNameOrPath: string): Promise<SoundAsset | undefined> {
+  async loadPreviewAsset(fileNameOrPath: string): Promise<LoadedSoundAsset | undefined> {
     const abs = /[\\/]/.test(fileNameOrPath)
       ? fileNameOrPath
       : joinPath(this.deps.soundsDir, fileNameOrPath);
     const b64 = await this.readBase64(abs, true);
-    return b64 === undefined ? undefined : { id: `p:${basename(abs)}`, base64: b64 };
+    return b64 === undefined ? undefined : { id: `p:${basename(abs)}`, base64: b64, path: abs };
   }
 }

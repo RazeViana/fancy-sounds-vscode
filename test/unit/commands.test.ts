@@ -5,7 +5,7 @@ import { SoundAsset } from '../../src/audio/messages';
 function setup(pickResults: Array<QuickPickItemLite | undefined>, browse?: string) {
   const played: string[] = [];
   const raw: string[] = [];
-  const upserted: string[] = [];
+  const upserted: Array<{ id: string; path: string }> = [];
   let custom: Record<string, string | string[]> = {};
   let lastActiveCb: ((i: QuickPickItemLite) => void) | undefined;
   let pickIdx = 0;
@@ -14,8 +14,12 @@ function setup(pickResults: Array<QuickPickItemLite | undefined>, browse?: strin
       play: (a) => played.push(a),
       playRaw: (id) => raw.push(id),
     },
-    bank: { loadPreviewAsset: async (f) => ({ id: `p:${f.split(/[\\/]/).pop()}`, base64: 'AA==' } as SoundAsset) },
-    upsertAssets: (assets) => upserted.push(...assets.map((a) => a.id)),
+    bank: { loadPreviewAsset: async (f) => ({
+      id: `p:${f.split(/[\\/]/).pop()}`,
+      base64: 'AA==',
+      path: `C:\\sounds\\${f.split(/[\\/]/).pop()}`,
+    } as SoundAsset & { path: string }) },
+    upsertAssets: (assets) => upserted.push(...assets.map((a) => ({ id: a.id, path: a.path }))),
     showQuickPick: async (items, _ph, onActive) => { lastActiveCb = onActive; return pickResults[pickIdx++]; },
     showOpenDialog: async () => browse,
     getCustomSounds: () => custom,
@@ -60,7 +64,7 @@ describe('commands', () => {
     active({ label: 'x', value: 'builtin:check-on.wav' });
     await p;
     await new Promise((r) => setImmediate(r));
-    assert.deepStrictEqual(upserted, ['p:check-on.wav']);
+    assert.deepStrictEqual(upserted, [{ id: 'p:check-on.wav', path: 'C:\\sounds\\check-on.wav' }]);
     assert.deepStrictEqual(raw, ['p:check-on.wav']);
   });
   it('testSound plays the picked action', async () => {
