@@ -2,7 +2,7 @@
   "name": "fancy-editor-sounds",
   "displayName": "Fancy Editor Sounds",
   "description": "Typing sounds and delete animations — a port of the Godot Fancy Editor Sounds plugin. Standard and gravity delete animations, UI sounds, custom sounds.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "Raze",
   "repository": {
     "type": "git",
