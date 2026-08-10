@@ -8,6 +8,8 @@ import { AudioBackendCoordinator } from './audio/audioBackend';
 import { SoundBank } from './audio/soundBank';
 import { SoundHostViewProvider } from './audio/soundHostView';
 import { WebviewToHostMessage } from './audio/messages';
+import { MacAudioHost } from './audio/macAudioHost';
+import { NativeAudioHost } from './audio/nativeAudioHost';
 import { WindowsAudioHost } from './audio/windowsAudioHost';
 import { EditorEventController } from './events/editorEventController';
 import { InterfaceEventListener } from './events/interfaceEvents';
@@ -52,7 +54,7 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   const warnedDecodes = new Set<string>();
   let currentMapping: Partial<Record<ActionId, string[]>> = {};
-  let nativeHost: WindowsAudioHost | undefined;
+  let nativeHost: NativeAudioHost | undefined;
 
   async function pushAllAssets(): Promise<void> {
     const { assets, mapping } = await bank.buildAssets(settings);
@@ -120,7 +122,7 @@ export function activate(context: vscode.ExtensionContext): void {
       { webviewOptions: { retainContextWhenHidden: true } }));
 
   if (process.platform === 'win32') {
-    const host = new WindowsAudioHost(
+    nativeHost = new WindowsAudioHost(
       path.join(context.extensionPath, 'media', 'native', 'windowsAudioHost.ps1'),
       log,
       (error) => {
@@ -128,14 +130,19 @@ export function activate(context: vscode.ExtensionContext): void {
         backend.nativeFailed();
       },
     );
-    nativeHost = host;
+  } else if (process.platform === 'darwin') {
+    nativeHost = new MacAudioHost(log, {}, '/usr/bin/afplay');
+  }
+
+  if (nativeHost) {
+    const host = nativeHost;
     context.subscriptions.push({ dispose: () => host.dispose() });
-    void host.start().then(() => {
+    void host.start().then(async () => {
       backend.nativeReady(host);
-      log.info('Windows native audio host ready');
-      return pushAllAssets();
+      log.info(`${process.platform} native audio host ready`);
+      await pushAllAssets();
     }).catch((error) => {
-      log.warn(`Windows native audio unavailable; using webview fallback: ${String(error)}`);
+      log.warn(`Native audio unavailable; using webview fallback: ${String(error)}`);
       backend.nativeFailed();
     });
   }

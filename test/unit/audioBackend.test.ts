@@ -18,9 +18,21 @@ describe('AudioBackendCoordinator', () => {
     assert.strictEqual(backend.nativeActive, true);
   });
 
+  it('makes macOS native audio ready without a webview', () => {
+    const engine = new AudioEngine();
+    const backend = new AudioBackendCoordinator(engine, 'darwin');
+    backend.nativeReady(sink());
+    assert.strictEqual(engine.ready, true);
+    assert.strictEqual(backend.nativeActive, true);
+  });
+
   it('uses the webview on non-Windows platforms', () => {
     const engine = new AudioEngine();
     const backend = new AudioBackendCoordinator(engine, 'linux');
+
+    backend.nativeReady(sink());
+    assert.strictEqual(engine.ready, false);
+    assert.strictEqual(backend.nativeActive, false);
 
     backend.webviewReady(sink());
 

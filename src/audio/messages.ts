@@ -3,7 +3,7 @@ export interface SoundAsset { id: string; base64: string }
 export type HostToWebviewMessage =
   | { type: 'init'; sounds: SoundAsset[]; masterGain: number; muted: boolean }
   | { type: 'upsertSounds'; sounds: SoundAsset[] }
-  | { type: 'play'; id: string; gain: number; playbackRate: number; retrigger: boolean }
+  | { type: 'play'; id: string; group: string; gain: number; playbackRate: number; retrigger: boolean }
   | { type: 'setMasterGain'; gain: number }
   | { type: 'setMuted'; muted: boolean };
 
