@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 
 describe('fancy-editor-sounds integration', () => {
   it('activates and registers commands', async () => {
-    const ext = vscode.extensions.getExtension('fancy-editor-sounds-dev.fancy-editor-sounds');
+    const ext = vscode.extensions.getExtension('Raze.fancy-editor-sounds');
     assert.ok(ext, 'extension not found');
     await ext!.activate();
     const commands = await vscode.commands.getCommands(true);
