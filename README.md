@@ -16,15 +16,20 @@ Sounds and animations for typing in VS Code — a port of the Godot editor plugi
 - **Custom sounds** — swap any action's sound for one of the 30 bundled samples
   or your own wav/mp3/ogg via `Fancy Editor Sounds: Change Sound for Action…`.
 
-## How it works (and one thing to know)
+## How it works
 
-Sounds play through a tiny **"Fancy Sounds" view in the Explorer sidebar**
-(Web Audio). It keeps playing when hidden, but it must exist once per window —
-the extension reveals it briefly on startup if needed (disable via
-`fancyEditorSounds.audioHost.autoReveal`). If sounds stop, click the status bar
-item or run `Fancy Editor Sounds: Show Audio Host View`. The view shows a mute
-toggle and a status line; **volume is changed only through the
-`fancyEditorSounds.volume` setting** (there is no slider).
+The Windows and macOS packages include a small native audio helper that starts
+with the extension and exits with it. It is part of the VSIX—there is no
+separate installer, service, or runtime download. This lets sounds work as soon
+as VS Code opens without depending on Chromium's webview autoplay state. Linux
+uses the **"Fancy Sounds" view in the Explorer sidebar** (Web Audio), which is
+also the emergency fallback if the packaged helper cannot start.
+
+The Explorer view provides the mute control and status line. **Volume is
+changed only through the `fancyEditorSounds.volume` setting** (there is no
+slider). Stock native decoding covers the bundled WAV/MP3 sounds. If a custom
+OGG cannot be decoded by the native helper, Fancy Editor Sounds warns once and
+uses that action's bundled default sound.
 
 **Keybinding note:** to hear the copy sound, the extension binds
 `Ctrl+C`/`Cmd+C` (only while an editor has focus) to a command that plays the

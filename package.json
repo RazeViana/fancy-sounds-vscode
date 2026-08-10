@@ -2,7 +2,7 @@
   "name": "fancy-editor-sounds",
   "displayName": "Fancy Editor Sounds",
   "description": "Typing sounds and delete animations — a port of the Godot Fancy Editor Sounds plugin. Standard and gravity delete animations, UI sounds, custom sounds.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "publisher": "Raze",
   "repository": {
     "type": "git",
@@ -310,12 +310,14 @@
   "scripts": {
     "build": "node esbuild.mjs --production",
     "build:native": "node scripts/build-native.mjs",
+    "check:types": "tsc --noEmit --strict --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck src/extension.ts",
     "watch": "node esbuild.mjs --watch",
     "compile-tests": "tsc -p ./",
     "test:unit": "npm run compile-tests && mocha",
     "test:integration": "npm run compile-tests && npm run build && node out/test/integration/runTest.js",
     "vscode:prepublish": "npm run build",
-    "package": "vsce package"
+    "package": "node scripts/package-target.mjs",
+    "package:target": "node scripts/package-target.mjs"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.6",

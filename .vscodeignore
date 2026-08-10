@@ -11,3 +11,8 @@ docs/**
 **/*.map
 .superpowers/**
 .claude/**
+native/**
+scripts/**
+.github/**
+artifacts/**
+media/native/windowsAudioHost.ps1
