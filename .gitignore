@@ -4,3 +4,6 @@ dist/
 *.vsix
 .vscode-test/
 .worktrees/
+artifacts/
+media/native/win32-*/fancy-audio-host.exe
+media/native/darwin-*/fancy-audio-host

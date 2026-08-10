@@ -309,6 +309,7 @@
   },
   "scripts": {
     "build": "node esbuild.mjs --production",
+    "build:native": "node scripts/build-native.mjs",
     "watch": "node esbuild.mjs --watch",
     "compile-tests": "tsc -p ./",
     "test:unit": "npm run compile-tests && mocha",
