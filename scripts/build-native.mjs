@@ -105,6 +105,8 @@ mkdirSync(dirname(output), { recursive: true });
 
 const sources = [
   join(projectRoot, 'native', 'audio-host', 'main.c'),
+  join(projectRoot, 'native', 'audio-host', 'protocol.c'),
+  join(projectRoot, 'native', 'audio-host', 'player.c'),
   join(projectRoot, 'native', 'vendor', 'cjson', 'cJSON.c'),
 ];
 
