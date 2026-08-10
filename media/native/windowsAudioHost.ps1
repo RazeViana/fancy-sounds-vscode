@@ -1,3 +1,5 @@
+param([switch]$Diagnostics)
+
 $ErrorActionPreference = 'Stop'
 
 function Write-ProtocolMessage {
@@ -6,10 +8,27 @@ function Write-ProtocolMessage {
     [Console]::Out.Flush()
 }
 
-function Close-PlayerRecord {
+function Stop-ActiveRecord {
+    param($Record)
+    try { $Record.Player.Stop() } catch {}
+}
+
+function Close-AssetRecord {
     param($Record)
     try { $Record.Player.Stop() } catch {}
     try { $Record.Player.Close() } catch {}
+}
+
+function New-AssetRecord {
+    param([string]$Id, [string]$Path)
+    $player = [System.Windows.Media.MediaPlayer]::new()
+    try {
+        $player.Open([Uri]::new($Path))
+        return [pscustomobject]@{ Id = $Id; Path = $Path; Player = $player }
+    } catch {
+        try { $player.Close() } catch {}
+        throw
+    }
 }
 
 try {
@@ -35,14 +54,38 @@ try {
             $command = $line | ConvertFrom-Json
             switch ($command.type) {
                 'assets' {
+                    foreach ($asset in $assets.Values) { Close-AssetRecord $asset }
+                    $players.Clear()
                     $assets = @{}
                     foreach ($sound in $command.sounds) {
-                        $assets[[string]$sound.id] = [string]$sound.path
+                        $id = [string]$sound.id
+                        $path = [string]$sound.path
+                        try {
+                            $assets[$id] = New-AssetRecord $id $path
+                        } catch {
+                            Write-ProtocolMessage @{ type = 'error'; message = "Unable to open asset '$id': $($_.Exception.Message)" }
+                        }
                     }
                 }
                 'upsertAssets' {
                     foreach ($sound in $command.sounds) {
-                        $assets[[string]$sound.id] = [string]$sound.path
+                        $id = [string]$sound.id
+                        for ($i = $players.Count - 1; $i -ge 0; $i--) {
+                            if ($players[$i].Id -eq $id) {
+                                Stop-ActiveRecord $players[$i]
+                                $players.RemoveAt($i)
+                            }
+                        }
+                        if ($assets.ContainsKey($id)) {
+                            Close-AssetRecord $assets[$id]
+                            $assets.Remove($id)
+                        }
+                        $path = [string]$sound.path
+                        try {
+                            $assets[$id] = New-AssetRecord $id $path
+                        } catch {
+                            Write-ProtocolMessage @{ type = 'error'; message = "Unable to open asset '$id': $($_.Exception.Message)" }
+                        }
                     }
                 }
                 'setMasterGain' {
@@ -56,13 +99,13 @@ try {
                     $id = [string]$command.id
                     $group = [string]$command.group
                     if ([string]::IsNullOrWhiteSpace($group)) { continue }
-                    $path = $assets[$id]
-                    if ([string]::IsNullOrWhiteSpace($path)) { continue }
+                    $asset = $assets[$id]
+                    if ($null -eq $asset) { continue }
 
                     $now = [DateTime]::UtcNow
                     for ($i = $players.Count - 1; $i -ge 0; $i--) {
                         if (($now - $players[$i].StartedAt).TotalSeconds -ge 3) {
-                            Close-PlayerRecord $players[$i]
+                            Stop-ActiveRecord $players[$i]
                             $players.RemoveAt($i)
                         }
                     }
@@ -82,35 +125,57 @@ try {
                     } else {
                         for ($i = $players.Count - 1; $i -ge 0; $i--) {
                             if ($players[$i].Group -eq $group) {
-                                Close-PlayerRecord $players[$i]
+                                Stop-ActiveRecord $players[$i]
                                 $players.RemoveAt($i)
                             }
                         }
                     }
                     while ($players.Count -ge $maxPlayers) {
-                        Close-PlayerRecord $players[0]
+                        Stop-ActiveRecord $players[0]
                         $players.RemoveAt(0)
                     }
 
-                    $player = [System.Windows.Media.MediaPlayer]::new()
-                    try {
-                        $player.Open([Uri]::new($path))
-                        $volume = $masterGain * [double]$command.gain
-                        $player.Volume = [Math]::Min(1.0, [Math]::Max(0.0, $volume))
-                        $rate = [double]$command.playbackRate
-                        $player.SpeedRatio = [Math]::Min(2.0, [Math]::Max(0.5, $rate))
-                        $player.Play()
-                        [void]$players.Add([pscustomobject]@{
-                            Player = $player
-                            StartedAt = $now
-                            Group = $group
-                        })
-                        if (-not [bool]$command.retrigger) {
-                            $nonRetriggerUntil[$group] = $now.AddSeconds(1)
+                    $player = $asset.Player
+                    $player.Stop()
+                    $player.Position = [TimeSpan]::Zero
+                    $volume = $masterGain * [double]$command.gain
+                    $player.Volume = [Math]::Min(1.0, [Math]::Max(0.0, $volume))
+                    $rate = [double]$command.playbackRate
+                    $player.SpeedRatio = [Math]::Min(2.0, [Math]::Max(0.5, $rate))
+                    $player.Play()
+                    [void]$players.Add([pscustomobject]@{
+                        Id = $id
+                        Player = $player
+                        StartedAt = $now
+                        Group = $group
+                    })
+                    if (-not [bool]$command.retrigger) {
+                        $nonRetriggerUntil[$group] = $now.AddSeconds(1)
+                    }
+                }
+                'inspect' {
+                    if (-not $Diagnostics) { continue }
+                    $group = [string]$command.group
+                    $record = $null
+                    for ($i = $players.Count - 1; $i -ge 0; $i--) {
+                        if ($players[$i].Group -eq $group) {
+                            $record = $players[$i]
+                            break
                         }
-                    } catch {
-                        try { $player.Close() } catch {}
-                        throw
+                    }
+                    if ($null -eq $record) {
+                        Write-ProtocolMessage @{
+                            type = 'playbackState'; group = $group; assetId = $null
+                            mediaOpen = $false; positionMs = 0
+                        }
+                        continue
+                    }
+                    Write-ProtocolMessage @{
+                        type = 'playbackState'
+                        group = $group
+                        assetId = [string]$record.Id
+                        mediaOpen = [bool]$record.Player.NaturalDuration.HasTimeSpan
+                        positionMs = [Math]::Round($record.Player.Position.TotalMilliseconds, 3)
                     }
                 }
                 'stop' {
@@ -123,5 +188,6 @@ try {
         }
     }
 } finally {
-    foreach ($record in $players) { Close-PlayerRecord $record }
+    foreach ($asset in $assets.Values) { Close-AssetRecord $asset }
+    $players.Clear()
 }
