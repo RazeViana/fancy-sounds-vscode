@@ -9,6 +9,7 @@
   const assets = new Map();       // id -> base64 audio data
   const buffers = new Map();      // id -> AudioBuffer
   const activeByGroup = new Map(); // group -> { source, gain }
+  const requestGenerationByGroup = new Map(); // group -> latest request generation
   let muted = false;
   let pendingMasterGain = 1;
   let ctxFailed = false;
@@ -69,12 +70,15 @@
 
   async function play(msg) {
     if (muted) return;
-    if (!await ensureCtx()) return;
+    const generation = (requestGenerationByGroup.get(msg.group) || 0) + 1;
+    requestGenerationByGroup.set(msg.group, generation);
+    if (!await ensureCtx() || requestGenerationByGroup.get(msg.group) !== generation) return;
     if (!buffers.has(msg.id)) {
       const base64 = assets.get(msg.id);
       if (!base64) return;
       await decodeAsset({ id: msg.id, base64 });
     }
+    if (requestGenerationByGroup.get(msg.group) !== generation) return;
     const buf = buffers.get(msg.id);
     if (!buf || !ctx || !masterGain) return;
     const current = activeByGroup.get(msg.group);
@@ -109,6 +113,9 @@
         buffers.clear();
         for (const voice of activeByGroup.values()) stopVoice(voice);
         activeByGroup.clear();
+        for (const [group, generation] of requestGenerationByGroup) {
+          requestGenerationByGroup.set(group, generation + 1);
+        }
         pendingMasterGain = msg.masterGain;
         if (masterGain) masterGain.gain.value = msg.masterGain;
         muted = msg.muted;

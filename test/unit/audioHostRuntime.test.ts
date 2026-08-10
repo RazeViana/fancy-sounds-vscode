@@ -18,7 +18,9 @@ class FakeBufferSource {
   stop(): void { this.stopCalls++; }
 }
 
-function setupRuntime() {
+function setupRuntime(options: {
+  decodeAudioData?: (data: ArrayBuffer) => Promise<unknown>;
+} = {}) {
   const messageHandlers: MessageHandler[] = [];
   const domHandlers: Array<() => void> = [];
   const sources: FakeBufferSource[] = [];
@@ -35,7 +37,7 @@ function setupRuntime() {
       return source;
     },
     createGain: () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} }),
-    decodeAudioData: async () => ({ duration: 1 }),
+    decodeAudioData: options.decodeAudioData ?? (async (_data: ArrayBuffer) => ({ duration: 1 })),
     resume: async () => {},
   };
   const window = {
@@ -167,5 +169,51 @@ describe('audio host runtime', () => {
     await runtime.flush();
     assert.strictEqual(runtime.sources.length, 1);
     assert.strictEqual(runtime.sources[0].startCalls, 1);
+  });
+
+  it('keeps the latest same-group retrigger when decoding completes out of order', async () => {
+    const decodeRequests: Array<{ resolve: (buffer: unknown) => void }> = [];
+    const runtime = setupRuntime({
+      decodeAudioData: () => new Promise((resolve) => decodeRequests.push({ resolve })),
+    });
+    runtime.init(['key-a', 'key-b']);
+    runtime.play({ id: 'key-a', group: 'typing', retrigger: true });
+    await runtime.flush();
+    runtime.play({ id: 'key-b', group: 'typing', retrigger: true });
+    await runtime.flush();
+    assert.strictEqual(decodeRequests.length, 2);
+
+    decodeRequests[1].resolve({ duration: 1 });
+    await runtime.flush();
+    decodeRequests[0].resolve({ duration: 1 });
+    await runtime.flush();
+
+    assert.strictEqual(runtime.sources.length, 1);
+    assert.strictEqual(runtime.sources[0].stopCalls, 0);
+  });
+
+  it('keeps a replacement active when a stopped source ends later', async () => {
+    const runtime = setupRuntime();
+    runtime.init(['key-a', 'key-b', 'key-c']);
+    runtime.play({ id: 'key-a', group: 'typing', retrigger: true });
+    await runtime.flush();
+    runtime.play({ id: 'key-b', group: 'typing', retrigger: true });
+    await runtime.flush();
+    runtime.sources[0].onended?.();
+    runtime.play({ id: 'key-c', group: 'typing', retrigger: true });
+    await runtime.flush();
+
+    assert.strictEqual(runtime.sources.length, 3);
+    assert.strictEqual(runtime.sources[1].stopCalls, 1);
+  });
+
+  it('stops active voices when init resets the runtime', async () => {
+    const runtime = setupRuntime();
+    runtime.init(['key']);
+    runtime.play({ id: 'key', group: 'typing', retrigger: true });
+    await runtime.flush();
+    runtime.init(['key']);
+
+    assert.strictEqual(runtime.sources[0].stopCalls, 1);
   });
 });
