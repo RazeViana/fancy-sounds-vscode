@@ -2,6 +2,7 @@ import { spawn as spawnProcess } from 'child_process';
 import { HostToWebviewMessage } from './messages';
 import { LoadedSoundAsset } from './soundBank';
 import { Logger } from '../log';
+import { NativeAudioHost } from './nativeAudioHost';
 
 interface AudioHostStdin {
   write(value: string): boolean;
@@ -32,7 +33,7 @@ type NativeCommand =
   | Extract<HostToWebviewMessage, { type: 'play' | 'setMasterGain' | 'setMuted' }>
   | { type: 'stop' };
 
-export class WindowsAudioHost {
+export class WindowsAudioHost implements NativeAudioHost {
   private child: AudioHostChild | undefined;
   private ready = false;
   private disposed = false;
