@@ -1,4 +1,5 @@
 import { AudioEngine, AudioSink } from './audioEngine';
+import { supportsNativeAudio } from './nativeAudioHost';
 
 type ActiveBackend = 'native' | 'webview' | undefined;
 
@@ -15,7 +16,7 @@ export class AudioBackendCoordinator {
   get nativeActive(): boolean { return this.active === 'native'; }
 
   nativeReady(sink: AudioSink): void {
-    if (this.platform !== 'win32') return;
+    if (!supportsNativeAudio(this.platform)) return;
     this.nativeSink = sink;
     this.activate('native', sink);
   }
