@@ -8,7 +8,7 @@
   let masterGain = null;
   const assets = new Map();       // id -> base64 audio data
   const buffers = new Map();      // id -> AudioBuffer
-  const playingUntil = new Map(); // id -> ms timestamp
+  const activeByGroup = new Map(); // group -> { source, gain }
   let muted = false;
   let pendingMasterGain = 1;
   let ctxFailed = false;
@@ -61,6 +61,12 @@
     updateStatus();
   }
 
+  function stopVoice(voice) {
+    try { voice.source.stop(); } catch (e) { /* source already stopped */ }
+    try { voice.source.disconnect(); } catch (e) { /* source already disconnected */ }
+    try { voice.gain.disconnect(); } catch (e) { /* gain already disconnected */ }
+  }
+
   async function play(msg) {
     if (muted) return;
     if (!await ensureCtx()) return;
@@ -71,9 +77,9 @@
     }
     const buf = buffers.get(msg.id);
     if (!buf || !ctx || !masterGain) return;
-    const now = performance.now();
-    if (!msg.retrigger && (playingUntil.get(msg.id) || 0) > now) return;
-    playingUntil.set(msg.id, now + (buf.duration / msg.playbackRate) * 1000);
+    const current = activeByGroup.get(msg.group);
+    if (current && !msg.retrigger) return;
+    if (current) stopVoice(current);
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = msg.playbackRate;
@@ -81,7 +87,11 @@
     g.gain.value = msg.gain;
     src.connect(g);
     g.connect(masterGain);
-    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (e) { /* already disconnected */ } };
+    src.onended = () => {
+      if (activeByGroup.get(msg.group)?.source === src) activeByGroup.delete(msg.group);
+      try { src.disconnect(); g.disconnect(); } catch (e) { /* already disconnected */ }
+    };
+    activeByGroup.set(msg.group, { source: src, gain: g });
     src.start();
   }
 
@@ -97,7 +107,8 @@
       case 'init':
         assets.clear();
         buffers.clear();
-        playingUntil.clear();
+        for (const voice of activeByGroup.values()) stopVoice(voice);
+        activeByGroup.clear();
         pendingMasterGain = msg.masterGain;
         if (masterGain) masterGain.gain.value = msg.masterGain;
         muted = msg.muted;

@@ -54,19 +54,37 @@ try {
                 'play' {
                     if ($muted) { continue }
                     $id = [string]$command.id
+                    $group = [string]$command.group
+                    if ([string]::IsNullOrWhiteSpace($group)) { continue }
                     $path = $assets[$id]
                     if ([string]::IsNullOrWhiteSpace($path)) { continue }
 
                     $now = [DateTime]::UtcNow
-                    if (-not [bool]$command.retrigger -and $nonRetriggerUntil.ContainsKey($id)) {
-                        if ($now -lt $nonRetriggerUntil[$id]) { continue }
-                        $nonRetriggerUntil.Remove($id)
-                    }
-
                     for ($i = $players.Count - 1; $i -ge 0; $i--) {
                         if (($now - $players[$i].StartedAt).TotalSeconds -ge 3) {
                             Close-PlayerRecord $players[$i]
                             $players.RemoveAt($i)
+                        }
+                    }
+                    if (-not [bool]$command.retrigger) {
+                        $hasActiveGroup = $false
+                        foreach ($record in $players) {
+                            if ($record.Group -eq $group) {
+                                $hasActiveGroup = $true
+                                break
+                            }
+                        }
+                        if ($hasActiveGroup) { continue }
+                        if ($nonRetriggerUntil.ContainsKey($group)) {
+                            if ($now -lt $nonRetriggerUntil[$group]) { continue }
+                            $nonRetriggerUntil.Remove($group)
+                        }
+                    } else {
+                        for ($i = $players.Count - 1; $i -ge 0; $i--) {
+                            if ($players[$i].Group -eq $group) {
+                                Close-PlayerRecord $players[$i]
+                                $players.RemoveAt($i)
+                            }
                         }
                     }
                     while ($players.Count -ge $maxPlayers) {
@@ -85,9 +103,10 @@ try {
                         [void]$players.Add([pscustomobject]@{
                             Player = $player
                             StartedAt = $now
+                            Group = $group
                         })
                         if (-not [bool]$command.retrigger) {
-                            $nonRetriggerUntil[$id] = $now.AddSeconds(1)
+                            $nonRetriggerUntil[$group] = $now.AddSeconds(1)
                         }
                     } catch {
                         try { $player.Close() } catch {}
