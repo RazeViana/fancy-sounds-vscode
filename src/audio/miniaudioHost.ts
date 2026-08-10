@@ -62,15 +62,25 @@ export class MiniaudioHost implements NativeAudioHost, AudioSink {
     return this.startPromise;
   }
 
-  async setAssets(assets: LoadedSoundAsset[]): Promise<NativeAssetResult> {
-    await this.ensureStarted();
+  setAssets(assets: LoadedSoundAsset[]): Promise<NativeAssetResult> {
+    if (this.state === 'idle' || this.state === 'starting') {
+      return this.start().then(() => this.setAssets(assets));
+    }
+    if (this.state === 'failed' || this.state === 'disposed') {
+      return Promise.reject(new Error(`Native audio host is ${this.state}`));
+    }
     this.assets.clear();
     for (const asset of assets) this.assets.set(asset.id, asset);
     return this.requestAssets('loadAssets', assets);
   }
 
-  async upsertAssets(assets: LoadedSoundAsset[]): Promise<NativeAssetResult> {
-    await this.ensureStarted();
+  upsertAssets(assets: LoadedSoundAsset[]): Promise<NativeAssetResult> {
+    if (this.state === 'idle' || this.state === 'starting') {
+      return this.start().then(() => this.upsertAssets(assets));
+    }
+    if (this.state === 'failed' || this.state === 'disposed') {
+      return Promise.reject(new Error(`Native audio host is ${this.state}`));
+    }
     for (const asset of assets) this.assets.set(asset.id, asset);
     return this.requestAssets('upsertAssets', assets);
   }
@@ -109,14 +119,6 @@ export class MiniaudioHost implements NativeAudioHost, AudioSink {
     this.shutdownTimer = setTimeout(() => {
       try { child.kill(); } catch { /* process already exited */ }
     }, this.options.shutdownTimeoutMs ?? 500);
-  }
-
-  private async ensureStarted(): Promise<void> {
-    if (this.state === 'idle') await this.start();
-    else if (this.state === 'starting') await this.startPromise;
-    if (this.state === 'failed' || this.state === 'disposed') {
-      throw new Error(`Native audio host is ${this.state}`);
-    }
   }
 
   private requestAssets(

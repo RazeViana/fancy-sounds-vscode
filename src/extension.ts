@@ -1,16 +1,16 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { ActionId } from './actions';
+import { ActionId, SOUND_TABLE } from './actions';
 import { readSettingsFrom, FancySettings } from './settings';
 import { AudioEngine } from './audio/audioEngine';
 import { AudioBackendCoordinator } from './audio/audioBackend';
-import { SoundBank } from './audio/soundBank';
+import { LoadedSoundAsset, SoundBank } from './audio/soundBank';
 import { SoundHostViewProvider } from './audio/soundHostView';
 import { WebviewToHostMessage } from './audio/messages';
-import { MacAudioHost } from './audio/macAudioHost';
-import { NativeAudioHost } from './audio/nativeAudioHost';
-import { WindowsAudioHost } from './audio/windowsAudioHost';
+import { MiniaudioHost } from './audio/miniaudioHost';
+import { NativeAudioHost, resolveNativeAudioHostPath } from './audio/nativeAudioHost';
+import { NativeAssetFailure } from './audio/nativeProtocol';
 import { EditorEventController } from './events/editorEventController';
 import { InterfaceEventListener } from './events/interfaceEvents';
 import { computeMetrics, EditorMetrics } from './anim/metrics';
@@ -53,19 +53,110 @@ export function activate(context: vscode.ExtensionContext): void {
     log,
   });
   const warnedDecodes = new Set<string>();
+  let currentAssets: LoadedSoundAsset[] = [];
   let currentMapping: Partial<Record<ActionId, string[]>> = {};
   let nativeHost: NativeAudioHost | undefined;
+  let nativeInitialization: Promise<void> | undefined;
+  let nativeFailureReported = false;
 
-  async function pushAllAssets(): Promise<void> {
-    const { assets, mapping } = await bank.buildAssets(settings);
-    currentMapping = mapping;
-    engine.setMapping(currentMapping);
-    nativeHost?.setAssets(assets);
+  function postWebviewInit(): void {
     provider.post({
-      type: 'init', sounds: assets.map(({ id, base64 }) => ({ id, base64 })),
+      type: 'init',
+      sounds: currentAssets.map(({ id, base64 }) => ({ id, base64 })),
       masterGain: engine.masterGainLinear(),
       muted: !settings.enabled,
     });
+  }
+
+  function mergeCurrentAssets(assets: LoadedSoundAsset[]): void {
+    const byId = new Map(currentAssets.map((asset) => [asset.id, asset]));
+    for (const asset of assets) byId.set(asset.id, asset);
+    currentAssets = [...byId.values()];
+  }
+
+  async function rebuildSoundBank(): Promise<LoadedSoundAsset[]> {
+    const { assets, mapping } = await bank.buildAssets(settings);
+    currentAssets = assets;
+    currentMapping = mapping;
+    engine.setMapping(currentMapping);
+    postWebviewInit();
+    return assets;
+  }
+
+  async function replaceCustomWithDefault(action: ActionId): Promise<boolean> {
+    const { assets, ids } = await bank.buildDefaultAssetsFor(action);
+    if (ids.length === 0) return false;
+    const customPrefix = `c:${action}#`;
+    currentAssets = currentAssets.filter((asset) => !asset.id.startsWith(customPrefix));
+    mergeCurrentAssets(assets);
+    currentMapping = { ...currentMapping, [action]: ids };
+    engine.setMapping(currentMapping);
+    provider.post({
+      type: 'upsertSounds',
+      sounds: assets.map(({ id, base64 }) => ({ id, base64 })),
+    });
+    return true;
+  }
+
+  function actionFromCustomId(id: string): ActionId | undefined {
+    const hash = id.indexOf('#', 2);
+    if (!id.startsWith('c:') || hash < 0) return undefined;
+    const action = id.slice(2, hash);
+    return Object.prototype.hasOwnProperty.call(SOUND_TABLE, action)
+      ? action as ActionId
+      : undefined;
+  }
+
+  async function handleAssetFailures(
+    failures: NativeAssetFailure[],
+    reloadNative: boolean,
+  ): Promise<void> {
+    const fallbackActions = new Set<ActionId>();
+    for (const failure of failures) {
+      if (warnedDecodes.has(failure.id)) continue;
+      warnedDecodes.add(failure.id);
+      log.warn(`decode failed for ${failure.id}: ${failure.message}`);
+      const action = actionFromCustomId(failure.id);
+      if (action) {
+        fallbackActions.add(action);
+        void vscode.window.showWarningMessage(
+          `Fancy Editor Sounds: could not decode the custom sound for '${action}'. Using the default.`);
+      } else if (failure.id.startsWith('p:')) {
+        void vscode.window.showWarningMessage(
+          `Fancy Editor Sounds: could not decode custom sound (${failure.id}). Using the default.`);
+      }
+    }
+
+    let mappingChanged = false;
+    for (const action of fallbackActions) {
+      try {
+        mappingChanged = await replaceCustomWithDefault(action) || mappingChanged;
+      } catch (error) {
+        log.error(`failed to build default assets for ${action}: ${String(error)}`);
+      }
+    }
+
+    if (mappingChanged && reloadNative && nativeHost) {
+      const retry = await nativeHost.setAssets(currentAssets);
+      await handleAssetFailures(retry.failed, false);
+    }
+  }
+
+  function reportNativeFailure(error: unknown): void {
+    if (nativeFailureReported) return;
+    nativeFailureReported = true;
+    const message = error instanceof Error ? error.message : String(error);
+    log.warn(`Native audio unavailable; using webview fallback: ${message}`);
+    void vscode.window.showWarningMessage(
+      'Fancy Editor Sounds: native audio stopped, so the extension switched to its webview fallback.');
+    backend.nativeFailed();
+  }
+
+  async function reloadAllAssets(): Promise<void> {
+    const assets = await rebuildSoundBank();
+    if (!nativeHost) return;
+    const result = await nativeHost.setAssets(assets);
+    await handleAssetFailures(result.failed, true);
   }
 
   const provider = new SoundHostViewProvider({
@@ -76,37 +167,12 @@ export function activate(context: vscode.ExtensionContext): void {
       switch (msg.type) {
         case 'ready':
           backend.webviewReady({ post: (m) => provider.post(m) });
-          void pushAllAssets();
+          postWebviewInit();
           break;
         case 'decodeResult':
-          if (!msg.ok && !warnedDecodes.has(msg.id)) {
-            warnedDecodes.add(msg.id);
-            log.warn(`decode failed for ${msg.id}: ${msg.error ?? 'unknown'}`);
-            if (msg.id.startsWith('c:')) {
-              const action = msg.id.slice(2, msg.id.indexOf('#')) as ActionId;
-              void vscode.window.showWarningMessage(
-                `Fancy Editor Sounds: could not decode the custom sound for '${action}'. Using the default.`);
-              void (async () => {
-                try {
-                  const { assets, ids } = await bank.buildDefaultAssetsFor(action);
-                  if (ids.length) {
-                    provider.post({
-                      type: 'upsertSounds',
-                      sounds: assets.map(({ id, base64 }) => ({ id, base64 })),
-                    });
-                    nativeHost?.upsertAssets(assets);
-                    currentMapping[action] = ids;
-                    engine.setMapping(currentMapping);
-                  }
-                } catch (e) {
-                  log.error(`failed to build default assets for ${action}: ${String(e)}`);
-                }
-              })();
-            } else if (msg.id.startsWith('p:')) {
-              void vscode.window.showWarningMessage(
-                `Fancy Editor Sounds: could not decode custom sound (${msg.id}). Using the default.`);
-            }
-          }
+          if (!msg.ok) void handleAssetFailures(
+            [{ id: msg.id, message: msg.error ?? 'unknown' }], true).catch((error) =>
+            log.error(`failed to apply audio fallback: ${String(error)}`));
           break;
         case 'toggleMuteRequest':
           void getConfig().update('enabled', !settings.enabled, vscode.ConfigurationTarget.Global);
@@ -121,30 +187,31 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider(SoundHostViewProvider.viewId, provider,
       { webviewOptions: { retainContextWhenHidden: true } }));
 
-  if (process.platform === 'win32') {
-    nativeHost = new WindowsAudioHost(
-      path.join(context.extensionPath, 'media', 'native', 'windowsAudioHost.ps1'),
+  const initialAssetsPromise = rebuildSoundBank();
+  const nativeExecutable = resolveNativeAudioHostPath(
+    context.extensionPath, process.platform, process.arch);
+  if (nativeExecutable) {
+    nativeHost = new MiniaudioHost({
+      executablePath: nativeExecutable,
       log,
-      (error) => {
-        log.error(`Windows native audio host stopped: ${error.message}`);
-        backend.nativeFailed();
-      },
-    );
-  } else if (process.platform === 'darwin') {
-    nativeHost = new MacAudioHost(log, {}, '/usr/bin/afplay');
+      onPermanentFailure: reportNativeFailure,
+    });
   }
 
   if (nativeHost) {
     const host = nativeHost;
     context.subscriptions.push({ dispose: () => host.dispose() });
-    void host.start().then(async () => {
+    const hostStartPromise = host.start();
+    nativeInitialization = Promise.all([initialAssetsPromise, hostStartPromise]).then(async ([initialAssets]) => {
+      const result = await host.setAssets(initialAssets);
+      await handleAssetFailures(result.failed, true);
       backend.nativeReady(host);
-      log.info(`${process.platform} native audio host ready`);
-      await pushAllAssets();
-    }).catch((error) => {
-      log.warn(`Native audio unavailable; using webview fallback: ${String(error)}`);
-      backend.nativeFailed();
+      log.info(`${process.platform}-${process.arch} native audio host ready`);
     });
+    void nativeInitialization.catch(reportNativeFailure);
+  } else {
+    void initialAssetsPromise.catch((error) =>
+      log.error(`failed to build sound bank: ${String(error)}`));
   }
 
   // ---------- metrics / colors ----------
@@ -315,11 +382,17 @@ export function activate(context: vscode.ExtensionContext): void {
     engine,
     bank,
     upsertAssets: (assets) => {
+      mergeCurrentAssets(assets);
       provider.post({
         type: 'upsertSounds',
         sounds: assets.map(({ id, base64 }) => ({ id, base64 })),
       });
-      nativeHost?.upsertAssets(assets);
+      const host = nativeHost;
+      if (host) {
+        void host.upsertAssets(assets).then((result) =>
+          handleAssetFailures(result.failed, false)).catch((error) =>
+          log.warn(`native preview asset failed: ${String(error)}`));
+      }
     },
     showQuickPick: (items, placeholder, onDidChangeActive) => new Promise((resolve) => {
       const qp = vscode.window.createQuickPick();
@@ -377,9 +450,15 @@ export function activate(context: vscode.ExtensionContext): void {
     const customChanged = e.affectsConfiguration('fancyEditorSounds.customSounds');
     settings = readSettings();
     engine.updateSettings(settings);
+    provider.post({ type: 'setMasterGain', gain: engine.masterGainLinear() });
+    provider.post({ type: 'setMuted', muted: !settings.enabled });
     deleteAnimator.updateSettings(settings);
     refreshStatus();
-    if (customChanged && engine.ready) void pushAllAssets();
+    if (customChanged && engine.ready) {
+      const initialization = nativeInitialization?.catch(() => undefined) ?? Promise.resolve();
+      void initialization.then(() => reloadAllAssets()).catch((error) =>
+        log.error(`failed to reload sound bank: ${String(error)}`));
+    }
   }));
 
   // ---------- audio host auto-reveal ----------
