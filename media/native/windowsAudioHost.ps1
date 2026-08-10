@@ -1,3 +1,5 @@
+param([switch]$Diagnostics)
+
 $ErrorActionPreference = 'Stop'
 
 function Write-ProtocolMessage {
@@ -101,6 +103,7 @@ try {
                         $player.SpeedRatio = [Math]::Min(2.0, [Math]::Max(0.5, $rate))
                         $player.Play()
                         [void]$players.Add([pscustomobject]@{
+                            Id = $id
                             Player = $player
                             StartedAt = $now
                             Group = $group
@@ -111,6 +114,31 @@ try {
                     } catch {
                         try { $player.Close() } catch {}
                         throw
+                    }
+                }
+                'inspect' {
+                    if (-not $Diagnostics) { continue }
+                    $group = [string]$command.group
+                    $record = $null
+                    for ($i = $players.Count - 1; $i -ge 0; $i--) {
+                        if ($players[$i].Group -eq $group) {
+                            $record = $players[$i]
+                            break
+                        }
+                    }
+                    if ($null -eq $record) {
+                        Write-ProtocolMessage @{
+                            type = 'playbackState'; group = $group; assetId = $null
+                            mediaOpen = $false; positionMs = 0
+                        }
+                        continue
+                    }
+                    Write-ProtocolMessage @{
+                        type = 'playbackState'
+                        group = $group
+                        assetId = [string]$record.Id
+                        mediaOpen = [bool]$record.Player.NaturalDuration.HasTimeSpan
+                        positionMs = [Math]::Round($record.Player.Position.TotalMilliseconds, 3)
                     }
                 }
                 'stop' {

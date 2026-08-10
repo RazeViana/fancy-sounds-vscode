@@ -27,8 +27,9 @@ class FakeChild extends EventEmitter implements AudioHostChild {
 describe('WindowsAudioHost', () => {
   it('waits for ready and serializes assets, settings, and playback as JSON lines', async () => {
     const child = new FakeChild();
+    let spawnArgs: string[] = [];
     const host = new WindowsAudioHost('C:\\extension\\windowsAudioHost.ps1', nullLogger, () => {}, {
-      spawn: () => child,
+      spawn: (_command, args) => { spawnArgs = args; return child; },
       startupTimeoutMs: 1000,
     });
 
@@ -53,6 +54,7 @@ describe('WindowsAudioHost', () => {
       { type: 'setMuted', muted: false },
       { type: 'play', id: 'd:typing#0', group: 'typing', gain: 0.7, playbackRate: 1.1, retrigger: true },
     ]);
+    assert.strictEqual(spawnArgs.includes('-Diagnostics'), false);
   });
 
   it('rejects startup errors and reports a post-ready exit once', async () => {
