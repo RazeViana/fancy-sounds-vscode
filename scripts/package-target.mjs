@@ -80,5 +80,16 @@ if (helpers.length !== 1 || helpers[0] !== expected) {
 if (entries.some((entry) => entry.endsWith('windowsAudioHost.ps1'))) {
   fail('VSIX still contains the obsolete PowerShell audio host');
 }
+const forbiddenDevelopmentTrees = [
+  'extension/.worktrees/',
+  'extension/worktrees/',
+  'extension/node_modules/',
+  'extension/native/',
+  'extension/scripts/',
+  'extension/.github/',
+];
+const leakedTree = entries.find((entry) =>
+  forbiddenDevelopmentTrees.some((prefix) => entry.startsWith(prefix)));
+if (leakedTree) fail(`VSIX contains a development-only path: ${leakedTree}`);
 
 process.stdout.write(`Packaged and inspected ${output}\n`);

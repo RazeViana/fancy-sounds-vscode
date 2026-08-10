@@ -11,6 +11,8 @@ docs/**
 **/*.map
 .superpowers/**
 .claude/**
+.worktrees/**
+worktrees/**
 native/**
 scripts/**
 .github/**
