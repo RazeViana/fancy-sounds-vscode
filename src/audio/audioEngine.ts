@@ -60,6 +60,7 @@ export class AudioEngine {
     this.sink.post({
       type: 'play',
       id,
+      group: action,
       gain: dbToLinear(db),
       playbackRate: opts?.playbackRate ?? 1,
       retrigger: !NO_RETRIGGER.has(action),
@@ -68,6 +69,6 @@ export class AudioEngine {
 
   playRaw(id: string, gainLinear: number, playbackRate: number): void {
     if (!this.ready || !this.sink) return;
-    this.sink.post({ type: 'play', id, gain: gainLinear, playbackRate, retrigger: true });
+    this.sink.post({ type: 'play', id, group: `raw:${id}`, gain: gainLinear, playbackRate, retrigger: true });
   }
 }

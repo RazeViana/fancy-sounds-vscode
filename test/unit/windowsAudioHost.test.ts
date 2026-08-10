@@ -44,14 +44,14 @@ describe('WindowsAudioHost', () => {
     host.upsertAssets([{ id: 'p:preview', base64: 'ignored', path: 'C:\\sounds\\preview.wav' }]);
     host.post({ type: 'setMasterGain', gain: 0.5 });
     host.post({ type: 'setMuted', muted: false });
-    host.post({ type: 'play', id: 'd:typing#0', gain: 0.7, playbackRate: 1.1, retrigger: true });
+    host.post({ type: 'play', id: 'd:typing#0', group: 'typing', gain: 0.7, playbackRate: 1.1, retrigger: true });
 
     assert.deepStrictEqual(child.stdin.writes.map((line) => JSON.parse(line)), [
       { type: 'assets', sounds: [{ id: 'd:typing#0', path: 'C:\\sounds\\key.mp3' }] },
       { type: 'upsertAssets', sounds: [{ id: 'p:preview', path: 'C:\\sounds\\preview.wav' }] },
       { type: 'setMasterGain', gain: 0.5 },
       { type: 'setMuted', muted: false },
-      { type: 'play', id: 'd:typing#0', gain: 0.7, playbackRate: 1.1, retrigger: true },
+      { type: 'play', id: 'd:typing#0', group: 'typing', gain: 0.7, playbackRate: 1.1, retrigger: true },
     ]);
   });
 

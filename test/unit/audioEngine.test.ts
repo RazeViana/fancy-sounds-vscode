@@ -24,9 +24,16 @@ describe('AudioEngine', () => {
     const m = posted[0] as Extract<HostToWebviewMessage, { type: 'play' }>;
     assert.strictEqual(m.type, 'play');
     assert.strictEqual(m.id, 'd:paste#0');
+    assert.strictEqual((m as { group?: string }).group, 'paste');
     assert.strictEqual(m.playbackRate, 1.5);
     assert.ok(Math.abs(m.gain - dbToLinear(multiplierDb(0.2))) < 1e-9); // paste mult 0.2
     assert.strictEqual(m.retrigger, true);
+  });
+  it('raw playback uses an asset-specific voice group', () => {
+    const { engine, posted } = makeEngine();
+    engine.playRaw('p:preview', 0.4, 0.8);
+    const message = posted[0] as Extract<HostToWebviewMessage, { type: 'play' }>;
+    assert.strictEqual((message as { group?: string }).group, 'raw:p:preview');
   });
   it('interface actions add the interface dB adjustment', () => {
     const { engine, posted } = makeEngine();

@@ -53,6 +53,13 @@ describe('EditorEventController', () => {
     doc({ changes: [ch({ text: 'a', startLine: 2, startCharacter: 5 })] }, 'prev');
     assert.deepStrictEqual(played.map((p) => p.action), ['typing']);
   });
+  it('emits one typing request for every rapid character event', () => {
+    const { doc, played } = setup();
+    for (let i = 0; i < 12; i++) {
+      doc({ changes: [ch({ text: 'a', rangeOffset: i, startCharacter: i })] }, 'a'.repeat(i));
+    }
+    assert.deepStrictEqual(played.map((entry) => entry.action), Array(12).fill('typing'));
+  });
   it('whitespace typing plays the typing sound too', () => {
     const { doc, played } = setup();
     doc({ changes: [ch({ text: ' ' })] }, 'prev');
